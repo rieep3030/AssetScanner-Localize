@@ -53,13 +53,18 @@ public sealed class UpdateService
         }
     }
 
-    /// <summary>確認済みの更新をダウンロードし、アプリを再起動して適用する。</summary>
-    public async Task DownloadAndRestartAsync(Action<int> progress)
+    /// <summary>
+    /// 確認済みの更新をダウンロードし、このアプリの終了後に更新を適用して再起動するよう Velopack に依頼する。
+    /// true を返したら、呼び出し側でウィンドウを閉じてアプリを通常どおり終了させること（60 秒以内）。
+    /// ApplyUpdatesAndRestart はプロセスを即座に終了させ、ウィンドウの Closing（位置の保存）が動かないため使わない。
+    /// </summary>
+    public async Task<bool> DownloadAndPrepareRestartAsync(Action<int> progress)
     {
         if (_manager is null || _pending is null)
-            return;
+            return false;
 
         await _manager.DownloadUpdatesAsync(_pending, progress);
-        _manager.ApplyUpdatesAndRestart(_pending);
+        _manager.WaitExitThenApplyUpdates(_pending, silent: false, restart: true);
+        return true;
     }
 }

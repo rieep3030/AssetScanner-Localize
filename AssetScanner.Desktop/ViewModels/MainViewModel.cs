@@ -161,22 +161,31 @@ public sealed class MainViewModel : INotifyPropertyChanged
         return true;
     }
 
-    /// <summary>「更新して再起動」ボタン。ダウンロード後にアプリを再起動して更新を適用する。</summary>
-    public async Task ApplyUpdateAsync()
+    /// <summary>
+    /// 「更新して再起動」ボタン。更新をダウンロードし、終了後に適用する準備ができたら true を返す。
+    /// true のときは呼び出し側がウィンドウを閉じてアプリを終了させる（終了後に更新が適用され、再起動する）。
+    /// </summary>
+    public async Task<bool> ApplyUpdateAsync()
     {
         if (_updateVersion is null || IsApplyingUpdate)
-            return;
+            return false;
 
         IsApplyingUpdate = true;
         try
         {
-            await _updater.DownloadAndRestartAsync(percent =>
+            var ready = await _updater.DownloadAndPrepareRestartAsync(percent =>
                 Dispatcher.UIThread.Post(() => UpdateMessage = $"バージョン {_updateVersion} をダウンロード中… {percent}%"));
+            if (ready)
+                UpdateMessage = "更新を適用するため、アプリを再起動します。";
+            else
+                IsApplyingUpdate = false;
+            return ready;
         }
         catch (Exception ex)
         {
             UpdateMessage = $"更新に失敗しました。{ex.Message}";
             IsApplyingUpdate = false;
+            return false;
         }
     }
 

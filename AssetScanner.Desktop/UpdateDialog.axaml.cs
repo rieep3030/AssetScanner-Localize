@@ -28,7 +28,13 @@ public partial class UpdateDialog : Window
     private async void OnUpdateClick(object? sender, RoutedEventArgs e)
     {
         if (_viewModel is null) return;
-        // 成功するとアプリが再起動するため、ここには戻らない。失敗時はメッセージが表示される
-        await _viewModel.ApplyUpdateAsync();
+        // 失敗時はダイアログにメッセージが表示されたままになる
+        if (!await _viewModel.ApplyUpdateAsync()) return;
+
+        // ダイアログ → メインウィンドウの順に通常どおり閉じる。
+        // メインウィンドウの Closing でウィンドウ位置が保存され、アプリの終了後に Velopack が更新を適用して再起動する。
+        var owner = Owner as Window;
+        Close();
+        owner?.Close();
     }
 }
