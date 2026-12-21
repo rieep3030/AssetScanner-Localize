@@ -5,6 +5,7 @@
              RequestedThemeVariant="Dark">
 
     <Application.Resources>
+        <conv:JapaneseLabelConverter x:Key="JapaneseLabel" />
         <conv:RiskLevelColorConverter x:Key="RiskLevelColorConverter" />
         <conv:SeverityColorConverter x:Key="SeverityColorConverter" />
 
