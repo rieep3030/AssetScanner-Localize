@@ -7,7 +7,27 @@ namespace AssetScanner.Desktop.Converters;
 
 public sealed class JapaneseLabelConverter : IValueConverter
 {
-    public static string Label(string value) => value switch
+    // master のソースでは "— "（em dash + 空白）が "鈥?" に文字化けしている。
+    // 化けたままでも、修正された後でも照合できるよう、正しい表記にそろえる。
+    private const string MojibakeDash = "\u9225?";
+    private const string EmDash = "\u2014 ";
+
+    // Finding.WithContext は既存のコンテキストに "; " で連結する。
+    // 許可リストの改変ファイルでは "DLL: x; Modified whitelisted file (y)" になる。
+    private const string ModifiedWhitelistSeparator = "; Modified whitelisted file (";
+
+    public static string Label(string value)
+    {
+        value = value.Replace(MojibakeDash, EmDash, StringComparison.Ordinal);
+
+        var index = value.IndexOf(ModifiedWhitelistSeparator, StringComparison.Ordinal);
+        if (index > 0)
+            return LabelCore(value[..index]) + "; " + LabelCore(value[(index + 2)..]);
+
+        return LabelCore(value);
+    }
+
+    private static string LabelCore(string value) => value switch
     {
         "CLEAN" => "検出なし",
         "LOW" => "低",
@@ -30,12 +50,12 @@ public sealed class JapaneseLabelConverter : IValueConverter
         "Other" => "その他",
         @"PE file does not start with valid MZ header" => @"PE ファイルの先頭に有効な MZ ヘッダーがありません",
         @"PE section has no name" => @"名前のない PE セクションがあります",
-        @"Import from kernel32.dll 鈥?possible process creation (CreateProcess/WinExec/etc.)" => @"kernel32.dll をインポート。プロセス作成の可能性があります（CreateProcess、WinExec など）",
-        @"Import from shell32.dll 鈥?possible ShellExecute usage" => @"shell32.dll をインポート。ShellExecute を使用する可能性があります",
-        @"Import from ntdll.dll 鈥?possible low-level process/thread manipulation" => @"ntdll.dll をインポート。低レベルのプロセス操作やスレッド操作の可能性があります",
-        @"Import from ws2_32.dll 鈥?raw socket networking" => @"ws2_32.dll をインポート。ソケット通信の可能性があります",
-        @"Import from wininet.dll 鈥?WinInet HTTP operations" => @"wininet.dll をインポート。WinInet による HTTP 通信の可能性があります",
-        @"Import from winhttp.dll 鈥?WinHTTP operations" => @"winhttp.dll をインポート。WinHTTP を使用する可能性があります",
+        @"Import from kernel32.dll — possible process creation (CreateProcess/WinExec/etc.)" => @"kernel32.dll をインポート。プロセス作成の可能性があります（CreateProcess、WinExec など）",
+        @"Import from shell32.dll — possible ShellExecute usage" => @"shell32.dll をインポート。ShellExecute を使用する可能性があります",
+        @"Import from ntdll.dll — possible low-level process/thread manipulation" => @"ntdll.dll をインポート。低レベルのプロセス操作やスレッド操作の可能性があります",
+        @"Import from ws2_32.dll — raw socket networking" => @"ws2_32.dll をインポート。ソケット通信の可能性があります",
+        @"Import from wininet.dll — WinInet HTTP operations" => @"wininet.dll をインポート。WinInet による HTTP 通信の可能性があります",
+        @"Import from winhttp.dll — WinHTTP operations" => @"winhttp.dll をインポート。WinHTTP を使用する可能性があります",
         @"Suspicious system path found in DLL strings" => @"DLL の文字列に不審なシステムパスがあります",
         @"URL to unknown domain found in DLL strings" => @"DLL の文字列に未知のドメインを指す URL があります",
         @"Hardcoded IP address found in DLL strings" => @"DLL の文字列に IP アドレスが直接記述されています",
@@ -44,12 +64,12 @@ public sealed class JapaneseLabelConverter : IValueConverter
         @"DLL found outside Assets/Plugins/ folder" => @"Assets/Plugins/ 以外の場所に DLL があります",
         @"Long Base64 string detected in C# script" => @"C# スクリプトに長い Base64 文字列があります",
         @"XOR decryption loop detected in C# script" => @"C# スクリプトに XOR 復号ループがあります",
-        @"Process.Start() detected in C# script 鈥?executes arbitrary process" => @"C# で任意のプロセスを起動できる Process.Start() を検出しました",
+        @"Process.Start() detected in C# script — executes arbitrary process" => @"C# で任意のプロセスを起動できる Process.Start() を検出しました",
         @"Assembly.Load/LoadFile detected in C# script (dynamic assembly loading)" => @"C# でアセンブリを動的に読み込む Assembly.Load/LoadFile を検出しました",
         @"System.Reflection.Emit detected (runtime code generation)" => @"実行時にコードを生成する System.Reflection.Emit を検出しました",
         @"HTTP client (WebClient/HttpClient/UnityWebRequest) detected in C# script" => @"C# で HTTP クライアント（WebClient、HttpClient、UnityWebRequest）を検出しました",
         @"File write/delete operations detected in C# script" => @"C# でファイルの書き込みまたは削除操作を検出しました",
-        @"BinaryFormatter detected (insecure deserialization 鈥?arbitrary object execution)" => @"BinaryFormatter を検出しました。安全でない逆シリアル化により任意のコードが実行されるおそれがあります",
+        @"BinaryFormatter detected (insecure deserialization — arbitrary object execution)" => @"BinaryFormatter を検出しました。安全でない逆シリアル化により任意のコードが実行されるおそれがあります",
         @"P/Invoke ([DllImport]) detected in C# script" => @"C# で P/Invoke（[DllImport]）を検出しました",
         @"Unsafe block detected in C# script" => @"C# で unsafe ブロックを検出しました",
         @"Windows Registry access detected in C# script" => @"C# で Windows レジストリへのアクセスを検出しました",
@@ -67,7 +87,7 @@ public sealed class JapaneseLabelConverter : IValueConverter
 
     private static readonly (Regex Pattern, string Translation)[] Details =
     {
-        (new(@"\APE section '(.*?)' has very high entropy \((.*?)\) 鈥\?possible packing/encryption\z", RegexOptions.Singleline | RegexOptions.NonBacktracking), "PE セクション「$1」のエントロピーが非常に高く（$2）、パッキングや暗号化の可能性があります"),
+        (new(@"\APE section '(.*?)' has very high entropy \((.*?)\) — possible packing/encryption\z", RegexOptions.Singleline | RegexOptions.NonBacktracking), "PE セクション「$1」のエントロピーが非常に高く（$2）、パッキングや暗号化の可能性があります"),
         (new(@"\APE section '(.*?)' has elevated entropy \((.*?)\)\z", RegexOptions.Singleline | RegexOptions.NonBacktracking), "PE セクション「$1」のエントロピーが高めです（$2）"),
         (new(@"\APE section '(.*?)' is both writable and executable\z", RegexOptions.Singleline | RegexOptions.NonBacktracking), "PE セクション「$1」は書き込みと実行の両方が可能です"),
         (new(@"\APE section '(.*?)' is inflated \(virtual (.*?) > raw (.*?)\)\z", RegexOptions.Singleline | RegexOptions.NonBacktracking), "PE セクション「$1」の仮想サイズ（$2）が実サイズ（$3）を超えています"),
