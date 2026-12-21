@@ -32,7 +32,7 @@ public partial class MainWindow : Window
         // Warn the user if running elevated — drag-and-drop from Explorer won't work
         if (IsElevated())
         {
-            _viewModel.StatusText = "WARNING: Running as Administrator — drag-and-drop from Explorer is blocked by Windows. Use Browse File instead.";
+            _viewModel.StatusText = "管理者権限で実行中のため、エクスプローラーからドロップできません。「ファイルを選択」を使ってください。";
         }
     }
 
