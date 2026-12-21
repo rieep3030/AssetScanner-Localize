@@ -15,11 +15,6 @@ jobs:
       fail-fast: false
       matrix:
         include:
-          - os: windows-latest
-            rid: win-x64
-            src: AssetScanner.Desktop.exe
-            dst: AssetScanner.exe
-            archive: AssetScanner-win-x64.zip
           - os: ubuntu-latest
             rid: linux-x64
             src: AssetScanner.Desktop
@@ -100,8 +95,70 @@ jobs:
           name: ${{ matrix.archive }}
           path: ${{ matrix.archive }}
 
+  # Windows は Velopack で Setup と自動更新用のファイルを作る
+  velopack-win:
+    runs-on: windows-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Setup .NET 8
+        uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: '8.0.x'
+
+      - name: Install vpk
+        run: dotnet tool install -g vpk --version 1.2.161
+
+      - name: Resolve version
+        id: ver
+        shell: bash
+        run: echo "version=${GITHUB_REF_NAME#v}" >> "$GITHUB_OUTPUT"
+
+      - name: Publish
+        run: |
+          dotnet publish AssetScanner.Desktop\AssetScanner.Desktop.csproj `
+            --configuration Release `
+            --runtime win-x64 `
+            --self-contained true `
+            --output .\publish `
+            -p:PublishSingleFile=true `
+            -p:IncludeNativeLibrariesForSelfExtract=true `
+            -p:Version=${{ steps.ver.outputs.version }}
+          Rename-Item .\publish\AssetScanner.Desktop.exe AssetScanner.exe
+
+      # 前回リリースのパッケージを取得して差分更新を作る（初回は何も取得されない）
+      - name: Download previous release
+        run: vpk download github --repoUrl https://github.com/${{ github.repository }} --outputDir .\Releases
+        continue-on-error: true
+
+      - name: Pack
+        run: |
+          vpk pack `
+            --packId AssetScanner `
+            --packVersion ${{ steps.ver.outputs.version }} `
+            --packDir .\publish `
+            --mainExe AssetScanner.exe `
+            --packTitle AssetScanner `
+            --packAuthors rieep3030 `
+            --runtime win-x64 `
+            --outputDir .\Releases
+
+      - name: Upload build artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: velopack-win
+          path: |
+            Releases/*-Setup.exe
+            Releases/*-Portable.zip
+            Releases/*-${{ steps.ver.outputs.version }}-*.nupkg
+            Releases/releases.win.json
+            Releases/assets.win.json
+            Releases/RELEASES
+          if-no-files-found: error
+
   release:
-    needs: build
+    needs: [build, velopack-win]
     runs-on: ubuntu-latest
     permissions:
       contents: write
@@ -113,12 +170,11 @@ jobs:
         uses: actions/download-artifact@v4
         with:
           path: ./artifacts
-          pattern: AssetScanner-*.zip
 
       - name: Create Release
         uses: softprops/action-gh-release@v2
         with:
           draft: true
           prerelease: ${{ contains(github.ref_name, '-') }}
-          files: ./artifacts/**/*.zip
+          files: ./artifacts/**/*
           generate_release_notes: true

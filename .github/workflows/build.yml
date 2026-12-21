@@ -136,6 +136,8 @@ jobs:
 
             Self-contained single-file executables — no .NET runtime required.
           draft: false
-          prerelease: false
+          # プレリリースにして GitHub の「最新リリース」から外す。
+          # README の releases/latest/download/... と Velopack の更新確認が、正式リリースを指すようにするため
+          prerelease: true
           files: ./artifacts/**/*.zip
           generate_release_notes: true

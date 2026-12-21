@@ -8,7 +8,9 @@ using System.Runtime.CompilerServices;
 using System.Threading.Tasks;
 using Avalonia.Controls;
 using Avalonia.Platform.Storage;
+using Avalonia.Threading;
 using AssetScanner.Config;
+using AssetScanner.Desktop.Services;
 using AssetScanner.Ingestion;
 using AssetScanner.Models;
 using AssetScanner.Pipeline;
@@ -28,6 +30,11 @@ public sealed class MainViewModel : INotifyPropertyChanged
     private string _dbStatus = "脅威データベース未読み込み";
 
     private readonly ThreatDatabase _threatDb;
+    private readonly UpdateService _updater = new();
+    private string? _updateVersion;
+    private string? _updateMessage;
+    private string? _updateDetail;
+    private bool _isApplyingUpdate;
 
     public MainViewModel()
     {
@@ -102,6 +109,83 @@ public sealed class MainViewModel : INotifyPropertyChanged
             _errorMessage = value;
             OnPropertyChanged(nameof(ErrorMessage));
             OnPropertyChanged(nameof(HasError));
+        }
+    }
+
+    /// <summary>画面に表示するバージョン。インストール版は Velopack の値、それ以外はビルド時の値。</summary>
+    public string AppVersion
+    {
+        get
+        {
+            var version = _updater.CurrentVersion
+                ?? typeof(MainViewModel).Assembly
+                    .GetCustomAttributes(typeof(System.Reflection.AssemblyInformationalVersionAttribute), false)
+                    .OfType<System.Reflection.AssemblyInformationalVersionAttribute>()
+                    .FirstOrDefault()?.InformationalVersion.Split('+')[0]
+                ?? "不明";
+            return $"バージョン {version}";
+        }
+    }
+
+    public bool IsUpdateAvailable => _updateVersion is not null;
+
+    public string? UpdateDetail
+    {
+        get => _updateDetail;
+        private set => SetField(ref _updateDetail, value);
+    }
+
+    public string? UpdateMessage
+    {
+        get => _updateMessage;
+        private set => SetField(ref _updateMessage, value);
+    }
+
+    public bool IsApplyingUpdate
+    {
+        get => _isApplyingUpdate;
+        private set => SetField(ref _isApplyingUpdate, value);
+    }
+
+    /// <summary>起動時に呼ぶ。新しいバージョンがあれば true を返す。</summary>
+    public async Task<bool> CheckForUpdatesAsync()
+    {
+        var version = await _updater.CheckAsync();
+        if (version is null)
+            return false;
+
+        _updateVersion = version;
+        UpdateMessage = $"新しいバージョン {version} があります。";
+        UpdateDetail = $"現在のバージョンは {_updater.CurrentVersion} です。更新するとアプリが再起動します。";
+        OnPropertyChanged(nameof(IsUpdateAvailable));
+        return true;
+    }
+
+    /// <summary>
+    /// 「更新して再起動」ボタン。更新をダウンロードし、終了後に適用する準備ができたら true を返す。
+    /// true のときは呼び出し側がウィンドウを閉じてアプリを終了させる（終了後に更新が適用され、再起動する）。
+    /// </summary>
+    public async Task<bool> ApplyUpdateAsync()
+    {
+        if (_updateVersion is null || IsApplyingUpdate)
+            return false;
+
+        IsApplyingUpdate = true;
+        try
+        {
+            var ready = await _updater.DownloadAndPrepareRestartAsync(percent =>
+                Dispatcher.UIThread.Post(() => UpdateMessage = $"バージョン {_updateVersion} をダウンロード中… {percent}%"));
+            if (ready)
+                UpdateMessage = "更新を適用するため、アプリを再起動します。";
+            else
+                IsApplyingUpdate = false;
+            return ready;
+        }
+        catch (Exception ex)
+        {
+            UpdateMessage = $"更新に失敗しました。{ex.Message}";
+            IsApplyingUpdate = false;
+            return false;
         }
     }
 
