@@ -14,7 +14,6 @@ namespace AssetScanner.Desktop;
 public partial class MainWindow : Window
 {
     private readonly MainViewModel _viewModel = new();
-    private IBrush? _originalDropBorderBrush;
 
     public MainWindow()
     {
@@ -112,15 +111,13 @@ public partial class MainWindow : Window
 
     private void HighlightDropBorder()
     {
-        if (DropZoneBorder is null) return;
-        _originalDropBorderBrush ??= DropZoneBorder.BorderBrush;
-        DropZoneBorder.BorderBrush = new SolidColorBrush(Color.Parse("#3b82f6"));
+        // 枠線の色は MainWindow.axaml のスタイル（dragover クラス）でテーマに合わせて決める
+        DropZoneBorder?.Classes.Set("dragover", true);
     }
 
     private void RestoreDropBorder()
     {
-        if (DropZoneBorder is null || _originalDropBorderBrush is null) return;
-        DropZoneBorder.BorderBrush = _originalDropBorderBrush;
+        DropZoneBorder?.Classes.Set("dragover", false);
     }
 
     private static bool IsElevated()
