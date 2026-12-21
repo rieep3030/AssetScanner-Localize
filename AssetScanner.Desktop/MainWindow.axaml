@@ -18,7 +18,7 @@
         <vm:MainViewModel />
     </Design.DataContext>
 
-    <Grid Background="#0f1117"
+    <Grid Background="{DynamicResource App.Background}"
           RowDefinitions="Auto,*">
         <!-- Header -->
         <StackPanel Grid.Row="0"
@@ -26,30 +26,30 @@
             <TextBlock Text="VRChat パッケージスキャナー"
                       FontSize="24"
                       FontWeight="Bold"
-                      Foreground="#e2e8f0" />
+                      Foreground="{DynamicResource Text.Primary}" />
             <TextBlock Text="Unity／VRChat パッケージの静的解析"
                       FontSize="13"
-                      Foreground="#94a3b8"
+                      Foreground="{DynamicResource Text.Secondary}"
                       Margin="0,4,0,0" />
             <StackPanel Orientation="Horizontal"
                           Spacing="8"
                           Margin="0,8,0,0">
                 <TextBlock Text="{Binding DbStatus}"
                           FontSize="11"
-                          Foreground="#64748b"
+                          Foreground="{DynamicResource Text.Muted}"
                           VerticalAlignment="Center" />
                 <Button Content="脅威データベースを更新"
                         Padding="8,4"
-                        Background="#334155"
-                        Foreground="#e2e8f0"
+                        Background="{DynamicResource Button.Secondary.Background}"
+                        Foreground="{DynamicResource Button.Secondary.Foreground}"
                         CornerRadius="6"
                         FontSize="11"
                         Click="OnUpdateDbClick"
                         IsEnabled="{Binding !IsUpdatingDb}" />
                 <Button Content="許可リスト用ハッシュを計算"
                         Padding="8,4"
-                        Background="#334155"
-                        Foreground="#e2e8f0"
+                        Background="{DynamicResource Button.Secondary.Background}"
+                        Foreground="{DynamicResource Button.Secondary.Foreground}"
                         CornerRadius="6"
                         FontSize="11"
                         Click="OnComputeHashesClick" />
@@ -68,14 +68,22 @@
                     <Setter Property="MinHeight"
                             Value="40" />
                 </Style>
+                <!-- ドロップ領域の枠線。ドラッグ中は dragover クラスで強調色に切り替える -->
+                <Style Selector="Border#DropZoneBorder">
+                    <Setter Property="BorderBrush"
+                            Value="{DynamicResource Border.Default}" />
+                </Style>
+                <Style Selector="Border#DropZoneBorder.dragover">
+                    <Setter Property="BorderBrush"
+                            Value="{DynamicResource DropZone.Highlight}" />
+                </Style>
             </ScrollViewer.Styles>
             <StackPanel Spacing="16">
                 <!-- Drop Zone -->
                 <Border Name="DropZoneBorder"
                         CornerRadius="16"
                         Padding="32"
-                        Background="#161b22"
-                        BorderBrush="#334155"
+                        Background="{DynamicResource Surface.Background}"
                         BorderThickness="2">
                     <StackPanel Spacing="12"
                                 HorizontalAlignment="Center"
@@ -83,19 +91,19 @@
                         <TextBlock Text="ここにファイルをドロップ"
                                   FontSize="28"
                                   FontWeight="Bold"
-                                  Foreground="#475569"
+                                  Foreground="{DynamicResource Text.Placeholder}"
                                   HorizontalAlignment="Center" />
                         <TextBlock Text="{Binding StatusText}"
                                   FontSize="14"
-                                  Foreground="#94a3b8"
+                                  Foreground="{DynamicResource Text.Secondary}"
                                   TextWrapping="Wrap"
                                   TextAlignment="Center"
                                   HorizontalAlignment="Center" />
                         <Button Content="ファイルを選択"
                                 HorizontalAlignment="Center"
                                 Padding="16,8"
-                                Background="#3b82f6"
-                                Foreground="White"
+                                Background="{DynamicResource Accent.Background}"
+                                Foreground="{DynamicResource Accent.Foreground}"
                                 CornerRadius="8"
                                 FontWeight="SemiBold"
                                 Click="OnBrowseClick" />
@@ -109,14 +117,14 @@
                              Margin="0,4" />
 
                 <!-- Error -->
-                <Border Background="#331111"
-                         BorderBrush="#ef4444"
+                <Border Background="{DynamicResource Error.Background}"
+                         BorderBrush="{DynamicResource Error.Border}"
                          BorderThickness="1"
                          CornerRadius="8"
                          Padding="16"
                          IsVisible="{Binding HasError}">
                     <TextBlock Text="{Binding ErrorMessage}"
-                              Foreground="#fca5a5"
+                              Foreground="{DynamicResource Error.Foreground}"
                               TextWrapping="Wrap" />
                 </Border>
 
@@ -131,35 +139,42 @@
                             Click="OnScoreCardClick">
                         <Border CornerRadius="16"
                                 Padding="24"
-                                Background="#1e293b"
-                                BorderBrush="#334155"
+                                Background="{DynamicResource Card.Background}"
+                                BorderBrush="{DynamicResource Border.Default}"
                                 BorderThickness="1">
                             <Grid ColumnDefinitions="Auto,*">
                                 <StackPanel Grid.Column="0"
                                            Spacing="4">
                                     <TextBlock Text="{Binding Report.RiskLevelLabel, Converter={StaticResource JapaneseLabel}}"
                                               FontSize="32"
-                                              FontWeight="Bold"
-                                              Foreground="{Binding Report.RiskLevelLabel, Converter={StaticResource RiskLevelColorConverter}}" />
+                                              FontWeight="Bold">
+                                        <TextBlock.Foreground>
+                                            <MultiBinding Converter="{StaticResource RiskLevelColorConverter}">
+                                                <Binding Path="Report.RiskLevelLabel" />
+                                                <Binding Path="ActualThemeVariant"
+                                                         RelativeSource="{RelativeSource Self}" />
+                                            </MultiBinding>
+                                        </TextBlock.Foreground>
+                                    </TextBlock>
                                     <TextBlock Text="{Binding Report.Score, StringFormat='{}{0} 点'}"
                                               FontSize="18"
-                                              Foreground="#94a3b8" />
+                                              Foreground="{DynamicResource Text.Secondary}" />
                                     <TextBlock Text="{Binding Report.FileName}"
                                               FontSize="12"
-                                              Foreground="#64748b" />
+                                              Foreground="{DynamicResource Text.Muted}" />
                                     <StackPanel Orientation="Horizontal"
                                                 Spacing="6"
                                                 Margin="0,4,0,0">
                                         <Border CornerRadius="4"
                                                 Padding="4,2"
-                                                Background="#334155">
+                                                Background="{DynamicResource Badge.Background}">
                                             <TextBlock Text="▼"
                                                       FontSize="10"
-                                                      Foreground="#94a3b8" />
+                                                      Foreground="{DynamicResource Text.Secondary}" />
                                         </Border>
                                         <TextBlock Text="クリックしてファイルの内訳を表示"
                                                       FontSize="11"
-                                                      Foreground="#64748b" />
+                                                      Foreground="{DynamicResource Text.Muted}" />
                                     </StackPanel>
                                 </StackPanel>
 
@@ -168,11 +183,11 @@
                                            VerticalAlignment="Center"
                                            Spacing="4">
                                     <TextBlock Text="{Binding Report.TotalFiles, StringFormat='{}スキャン済み {0} ファイル'}"
-                                              Foreground="#64748b"
+                                              Foreground="{DynamicResource Text.Muted}"
                                               FontSize="12"
                                               HorizontalAlignment="Right" />
                                     <TextBlock Text="{Binding Report.TotalFindings, StringFormat='{}検出 {0} 件'}"
-                                              Foreground="#64748b"
+                                              Foreground="{DynamicResource Text.Muted}"
                                               FontSize="12"
                                               HorizontalAlignment="Right" />
                                 </StackPanel>
@@ -188,13 +203,20 @@
                                     <TextBlock Text="{Binding Severity, Converter={StaticResource JapaneseLabel}}"
                                               FontSize="16"
                                               FontWeight="Bold"
-                                              Foreground="{Binding Severity, Converter={StaticResource SeverityColorConverter}}"
-                                              Margin="0,8,0,0" />
+                                              Margin="0,8,0,0">
+                                        <TextBlock.Foreground>
+                                            <MultiBinding Converter="{StaticResource SeverityColorConverter}">
+                                                <Binding Path="Severity" />
+                                                <Binding Path="ActualThemeVariant"
+                                                         RelativeSource="{RelativeSource Self}" />
+                                            </MultiBinding>
+                                        </TextBlock.Foreground>
+                                    </TextBlock>
                                     <ItemsControl ItemsSource="{Binding Items}">
                                         <ItemsControl.ItemTemplate>
                                             <DataTemplate>
-                                                <Border Background="#1e293b"
-                                                         BorderBrush="#334155"
+                                                <Border Background="{DynamicResource Card.Background}"
+                                                         BorderBrush="{DynamicResource Border.Default}"
                                                          BorderThickness="1"
                                                          CornerRadius="8"
                                                          Padding="12">
@@ -204,13 +226,13 @@
                                                             <TextBlock Grid.Row="0"
                                                                       Grid.Column="0"
                                                                       Text="{Binding Message, Converter={StaticResource JapaneseLabel}}"
-                                                                      Foreground="#e2e8f0"
+                                                                      Foreground="{DynamicResource Text.Primary}"
                                                                       FontSize="13"
                                                                       TextWrapping="Wrap" />
                                                             <TextBlock Grid.Row="0"
                                                                       Grid.Column="1"
                                                                       Text="{Binding Points, StringFormat='{}{0} 点'}"
-                                                                      Foreground="#64748b"
+                                                                      Foreground="{DynamicResource Text.Muted}"
                                                                       FontSize="12"
                                                                       HorizontalAlignment="Right"
                                                                       Margin="12,0,0,0" />
@@ -219,7 +241,7 @@
                                                                       Grid.Column="0"
                                                                       Grid.ColumnSpan="2"
                                                                       Text="{Binding Location}"
-                                                                      Foreground="#64748b"
+                                                                      Foreground="{DynamicResource Text.Muted}"
                                                                       FontSize="11"
                                                                       TextWrapping="Wrap" />
 
@@ -227,7 +249,7 @@
                                                                       Grid.Column="0"
                                                                       Grid.ColumnSpan="2"
                                                                       Text="{Binding Context, Converter={StaticResource JapaneseLabel}}"
-                                                                      Foreground="#94a3b8"
+                                                                      Foreground="{DynamicResource Text.Secondary}"
                                                                       FontSize="11"
                                                                       TextWrapping="Wrap"
                                                                       IsVisible="{Binding Context, Converter={x:Static StringConverters.IsNotNullOrEmpty}}" />
@@ -249,8 +271,8 @@
                     <!-- Back button -->
                     <Button Content="← 概要に戻る"
                             Click="OnBackToSummaryClick"
-                            Background="#334155"
-                            Foreground="#e2e8f0"
+                            Background="{DynamicResource Button.Secondary.Background}"
+                            Foreground="{DynamicResource Button.Secondary.Foreground}"
                             CornerRadius="6"
                             Padding="12,6"
                             HorizontalAlignment="Left" />
@@ -258,18 +280,18 @@
                     <TextBlock Text="ファイルの内訳"
                               FontSize="20"
                               FontWeight="Bold"
-                              Foreground="#e2e8f0" />
+                              Foreground="{DynamicResource Text.Primary}" />
 
                     <TextBlock Text="{Binding FileGroups.Count, StringFormat='{}ファイルの種類 {0} 種'}"
                               FontSize="13"
-                              Foreground="#94a3b8" />
+                              Foreground="{DynamicResource Text.Secondary}" />
 
                     <!-- File groups by type -->
                     <ItemsControl ItemsSource="{Binding FileGroups}">
                         <ItemsControl.ItemTemplate>
                             <DataTemplate x:DataType="vm:FileTypeGroup">
-                                <Border Background="#1e293b"
-                                         BorderBrush="#334155"
+                                <Border Background="{DynamicResource Card.Background}"
+                                         BorderBrush="{DynamicResource Border.Default}"
                                          BorderThickness="1"
                                          CornerRadius="8"
                                          Padding="12"
@@ -281,7 +303,7 @@
                                                 <TextBlock Grid.Column="0"
                                                           Text="▼"
                                                           FontSize="14"
-                                                          Foreground="#94a3b8"
+                                                          Foreground="{DynamicResource Text.Secondary}"
                                                           VerticalAlignment="Center"
                                                           Margin="0,0,8,0" />
 
@@ -289,24 +311,24 @@
                                                           Text="{Binding Type, Converter={StaticResource JapaneseLabel}}"
                                                           FontSize="14"
                                                           FontWeight="SemiBold"
-                                                          Foreground="#e2e8f0"
+                                                          Foreground="{DynamicResource Text.Primary}"
                                                           VerticalAlignment="Center" />
 
                                                 <TextBlock Grid.Column="2"
                                                           Text="{Binding FileCount, StringFormat='{}{0} ファイル'}"
                                                           FontSize="12"
-                                                          Foreground="#64748b"
+                                                          Foreground="{DynamicResource Text.Muted}"
                                                           VerticalAlignment="Center"
                                                           Margin="8,0,0,0" />
 
                                                 <Border Grid.Column="3"
                                                          CornerRadius="4"
                                                          Padding="6,2"
-                                                         Background="#334155"
+                                                         Background="{DynamicResource Badge.Background}"
                                                          Margin="8,0,0,0">
                                                     <TextBlock Text="{Binding TotalFindings, StringFormat='{}検出 {0} 件'}"
                                                               FontSize="11"
-                                                              Foreground="#e2e8f0" />
+                                                              Foreground="{DynamicResource Text.Primary}" />
                                                 </Border>
                                             </Grid>
                                         </Expander.Header>
@@ -314,13 +336,13 @@
                                             <StackPanel Spacing="4">
                                                 <TextBlock Text="行をクリックして検出内容を表示"
                                                           FontSize="11"
-                                                          Foreground="#64748b"
+                                                          Foreground="{DynamicResource Text.Muted}"
                                                           Margin="0,0,0,4" />
                                                 <ItemsControl ItemsSource="{Binding Files}">
                                                     <ItemsControl.ItemTemplate>
                                                         <DataTemplate x:DataType="vm:ScannedFileDetail">
-                                                            <Border Background="#0f172a"
-                                                                     BorderBrush="#334155"
+                                                            <Border Background="{DynamicResource Inset.Background}"
+                                                                     BorderBrush="{DynamicResource Border.Default}"
                                                                      BorderThickness="1"
                                                                      CornerRadius="6"
                                                                      Padding="10"
@@ -340,14 +362,14 @@
 
                                                                         <TextBlock Grid.Column="1"
                                                                                   Text="{Binding Path}"
-                                                                                  Foreground="#e2e8f0"
+                                                                                  Foreground="{DynamicResource Text.Primary}"
                                                                                   FontSize="12"
                                                                                   TextWrapping="Wrap"
                                                                                   VerticalAlignment="Center" />
 
                                                                         <TextBlock Grid.Column="2"
                                                                                   Text="{Binding Size}"
-                                                                                  Foreground="#64748b"
+                                                                                  Foreground="{DynamicResource Text.Muted}"
                                                                                   FontSize="11"
                                                                                   VerticalAlignment="Center"
                                                                                   Margin="8,0,0,0" />
@@ -357,8 +379,8 @@
                                                                     <ItemsControl ItemsSource="{Binding Findings}">
                                                                         <ItemsControl.ItemTemplate>
                                                                             <DataTemplate>
-                                                                                <Border Background="#1e293b"
-                                                                                         BorderBrush="#334155"
+                                                                                <Border Background="{DynamicResource Card.Background}"
+                                                                                         BorderBrush="{DynamicResource Border.Default}"
                                                                                          BorderThickness="1"
                                                                                          CornerRadius="4"
                                                                                          Padding="8"
@@ -368,14 +390,21 @@
                                                                                                     Spacing="8">
                                                                                             <TextBlock Text="{Binding Severity, Converter={StaticResource JapaneseLabel}}"
                                                                                                       FontSize="11"
-                                                                                                      FontWeight="Bold"
-                                                                                                      Foreground="{Binding Severity, Converter={StaticResource SeverityColorConverter}}" />
+                                                                                                      FontWeight="Bold">
+                                                                                                <TextBlock.Foreground>
+                                                                                                    <MultiBinding Converter="{StaticResource SeverityColorConverter}">
+                                                                                                        <Binding Path="Severity" />
+                                                                                                        <Binding Path="ActualThemeVariant"
+                                                                                                                 RelativeSource="{RelativeSource Self}" />
+                                                                                                    </MultiBinding>
+                                                                                                </TextBlock.Foreground>
+                                                                                            </TextBlock>
                                                                                             <TextBlock Text="{Binding Points, StringFormat='{}{0} 点'}"
                                                                                                       FontSize="11"
-                                                                                                      Foreground="#64748b" />
+                                                                                                      Foreground="{DynamicResource Text.Muted}" />
                                                                                         </StackPanel>
                                                                                         <TextBlock Text="{Binding Message, Converter={StaticResource JapaneseLabel}}"
-                                                                                                  Foreground="#94a3b8"
+                                                                                                  Foreground="{DynamicResource Text.Secondary}"
                                                                                                   FontSize="12"
                                                                                                   TextWrapping="Wrap" />
                                                                                     </StackPanel>

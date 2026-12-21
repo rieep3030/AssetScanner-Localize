@@ -1,0 +1,69 @@
+<ResourceDictionary xmlns="https://github.com/avaloniaui"
+                    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
+    <!-- OS のライト／ダーク設定に合わせて切り替わる配色。
+         画面側は {DynamicResource キー} で参照する。 -->
+    <ResourceDictionary.ThemeDictionaries>
+        <ResourceDictionary x:Key="Light">
+            <SolidColorBrush x:Key="App.Background" Color="#f4f6f9" />
+            <SolidColorBrush x:Key="Surface.Background" Color="#ffffff" />
+            <SolidColorBrush x:Key="Card.Background" Color="#ffffff" />
+            <SolidColorBrush x:Key="Inset.Background" Color="#f7f8fa" />
+            <SolidColorBrush x:Key="Border.Default" Color="#d5dbe3" />
+            <SolidColorBrush x:Key="Text.Primary" Color="#1c2330" />
+            <SolidColorBrush x:Key="Text.Secondary" Color="#4b5565" />
+            <SolidColorBrush x:Key="Text.Muted" Color="#5f6876" />
+            <SolidColorBrush x:Key="Text.Placeholder" Color="#8a93a1" />
+            <SolidColorBrush x:Key="Button.Secondary.Background" Color="#e7ebf0" />
+            <SolidColorBrush x:Key="Button.Secondary.Foreground" Color="#1c2330" />
+            <SolidColorBrush x:Key="Badge.Background" Color="#e7ebf0" />
+            <SolidColorBrush x:Key="Accent.Background" Color="#2563eb" />
+            <SolidColorBrush x:Key="Accent.Foreground" Color="#ffffff" />
+            <SolidColorBrush x:Key="DropZone.Highlight" Color="#3b82f6" />
+            <SolidColorBrush x:Key="Error.Background" Color="#fdeeee" />
+            <SolidColorBrush x:Key="Error.Border" Color="#dc2626" />
+            <SolidColorBrush x:Key="Error.Foreground" Color="#b42318" />
+            <SolidColorBrush x:Key="Severity.Critical" Color="#c62828" />
+            <SolidColorBrush x:Key="Severity.High" Color="#c2410c" />
+            <SolidColorBrush x:Key="Severity.Medium" Color="#a16207" />
+            <SolidColorBrush x:Key="Severity.Low" Color="#5f6876" />
+            <SolidColorBrush x:Key="Severity.Other" Color="#5f6876" />
+            <SolidColorBrush x:Key="Risk.Clean" Color="#15803d" />
+            <SolidColorBrush x:Key="Risk.Low" Color="#4d7c0f" />
+            <SolidColorBrush x:Key="Risk.Medium" Color="#a16207" />
+            <SolidColorBrush x:Key="Risk.High" Color="#c2410c" />
+            <SolidColorBrush x:Key="Risk.Critical" Color="#c62828" />
+            <SolidColorBrush x:Key="Risk.Other" Color="#5f6876" />
+        </ResourceDictionary>
+        <ResourceDictionary x:Key="Dark">
+            <SolidColorBrush x:Key="App.Background" Color="#0e1116" />
+            <SolidColorBrush x:Key="Surface.Background" Color="#151a21" />
+            <SolidColorBrush x:Key="Card.Background" Color="#1b212a" />
+            <SolidColorBrush x:Key="Inset.Background" Color="#12161c" />
+            <SolidColorBrush x:Key="Border.Default" Color="#2c3440" />
+            <SolidColorBrush x:Key="Text.Primary" Color="#e6e9ef" />
+            <SolidColorBrush x:Key="Text.Secondary" Color="#a7b0bd" />
+            <SolidColorBrush x:Key="Text.Muted" Color="#8a93a1" />
+            <SolidColorBrush x:Key="Text.Placeholder" Color="#5f6977" />
+            <SolidColorBrush x:Key="Button.Secondary.Background" Color="#2a313c" />
+            <SolidColorBrush x:Key="Button.Secondary.Foreground" Color="#e6e9ef" />
+            <SolidColorBrush x:Key="Badge.Background" Color="#2a313c" />
+            <SolidColorBrush x:Key="Accent.Background" Color="#2f6fe0" />
+            <SolidColorBrush x:Key="Accent.Foreground" Color="#ffffff" />
+            <SolidColorBrush x:Key="DropZone.Highlight" Color="#5b9bff" />
+            <SolidColorBrush x:Key="Error.Background" Color="#2a1416" />
+            <SolidColorBrush x:Key="Error.Border" Color="#e5484d" />
+            <SolidColorBrush x:Key="Error.Foreground" Color="#ffa3a6" />
+            <SolidColorBrush x:Key="Severity.Critical" Color="#ff6b6b" />
+            <SolidColorBrush x:Key="Severity.High" Color="#ff9f43" />
+            <SolidColorBrush x:Key="Severity.Medium" Color="#f5c542" />
+            <SolidColorBrush x:Key="Severity.Low" Color="#9aa4b2" />
+            <SolidColorBrush x:Key="Severity.Other" Color="#8a93a1" />
+            <SolidColorBrush x:Key="Risk.Clean" Color="#3ddc84" />
+            <SolidColorBrush x:Key="Risk.Low" Color="#a3e635" />
+            <SolidColorBrush x:Key="Risk.Medium" Color="#f5c542" />
+            <SolidColorBrush x:Key="Risk.High" Color="#ff9f43" />
+            <SolidColorBrush x:Key="Risk.Critical" Color="#ff6b6b" />
+            <SolidColorBrush x:Key="Risk.Other" Color="#9aa4b2" />
+        </ResourceDictionary>
+    </ResourceDictionary.ThemeDictionaries>
+</ResourceDictionary>

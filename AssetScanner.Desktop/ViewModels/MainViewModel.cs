@@ -372,7 +372,7 @@ public sealed class ScannedFileDetail
         if (FindingCount == 0)
         {
             StatusText = "検出なし";
-            StatusColor = "#22c55e"; // green
+            StatusColor = "#15803d"; // green
         }
         else
         {
@@ -380,11 +380,11 @@ public sealed class ScannedFileDetail
             StatusText = $"検出 {FindingCount} 件";
             StatusColor = worst.Severity switch
             {
-                "CRITICAL" => "#ef4444",
-                "HIGH" => "#f97316",
-                "MEDIUM" => "#eab308",
-                "LOW" => "#3b82f6",
-                _ => "#94a3b8",
+                "CRITICAL" => "#c62828",
+                "HIGH" => "#c2410c",
+                "MEDIUM" => "#a16207",
+                "LOW" => "#2563eb",
+                _ => "#5f6876",
             };
         }
     }

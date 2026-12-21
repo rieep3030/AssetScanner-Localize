@@ -1,26 +1,28 @@
 ﻿using System;
+using System.Collections.Generic;
 using System.Globalization;
 using Avalonia.Data.Converters;
-using Avalonia.Media;
 
 namespace AssetScanner.Desktop.Converters;
 
-public sealed class SeverityColorConverter : IValueConverter
+/// <summary>
+/// 重要度の文字列とテーマから文字色を返す。
+/// values[0] = 重要度（"CRITICAL" など）、values[1] = ActualThemeVariant。
+/// テーマを入力に含めることで、OS の設定が変わったときにも色が更新される。
+/// </summary>
+public sealed class SeverityColorConverter : IMultiValueConverter
 {
-    public object? Convert(object? value, Type targetType, object? parameter, CultureInfo culture)
+    public object? Convert(IList<object?> values, Type targetType, object? parameter, CultureInfo culture)
     {
-        var str = value?.ToString()?.ToUpperInvariant() ?? "";
-        return str switch
+        var str = (values.Count > 0 ? values[0]?.ToString() : null)?.ToUpperInvariant() ?? "";
+        var key = str switch
         {
-            "CRITICAL" => new SolidColorBrush(Color.Parse("#ef4444")),
-            "HIGH" => new SolidColorBrush(Color.Parse("#f97316")),
-            "MEDIUM" => new SolidColorBrush(Color.Parse("#eab308")),
-            "LOW" => new SolidColorBrush(Color.Parse("#94a3b8")),
-            _ => new SolidColorBrush(Color.Parse("#64748b")),
+            "CRITICAL" => "Severity.Critical",
+            "HIGH" => "Severity.High",
+            "MEDIUM" => "Severity.Medium",
+            "LOW" => "Severity.Low",
+            _ => "Severity.Other",
         };
+        return ThemeBrush.Get(key, values.Count > 1 ? values[1] : null);
     }
-
-    public object? ConvertBack(object? value, Type targetType, object? parameter, CultureInfo culture)
-        => throw new NotImplementedException();
 }
-
