@@ -1,6 +1,6 @@
 # AssetScanner
 
-[Click to Download](https://github.com/rieep3030/AssetScanner-Localize/releases/download/v1.0.0/AssetScanner.exe)
+[Click to Download](https://github.com/rieep3030/AssetScanner-Localize/releases/latest/download/AssetScanner-win-Setup.exe)
 
 ---
 

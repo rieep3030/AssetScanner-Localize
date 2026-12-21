@@ -7,6 +7,7 @@ using Avalonia.Input;
 using Avalonia.Interactivity;
 using Avalonia.Media;
 using Avalonia.Platform.Storage;
+using AssetScanner.Desktop.Services;
 using AssetScanner.Desktop.ViewModels;
 
 namespace AssetScanner.Desktop;
@@ -18,7 +19,15 @@ public partial class MainWindow : Window
     public MainWindow()
     {
         InitializeComponent();
+        WindowPlacement.Attach(this);
         DataContext = _viewModel;
+
+        // 起動後に新しいバージョンを確認し、あればダイアログで知らせる（Setup でインストールした場合のみ）
+        Opened += async (_, _) =>
+        {
+            if (await _viewModel.CheckForUpdatesAsync())
+                await new UpdateDialog(_viewModel).ShowDialog(this);
+        };
 
         // Enable drag-and-drop on the window (attached property in Avalonia 12)
         DragDrop.SetAllowDrop(this, true);

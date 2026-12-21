@@ -1,0 +1,45 @@
+<Window xmlns="https://github.com/avaloniaui"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        x:Class="AssetScanner.Desktop.UpdateDialog"
+        x:CompileBindings="False"
+        Title="アップデートのお知らせ"
+        Width="440"
+        SizeToContent="Height"
+        CanResize="False"
+        ShowInTaskbar="False"
+        WindowStartupLocation="CenterOwner"
+        Background="{DynamicResource App.Background}">
+    <StackPanel Margin="24,20"
+                Spacing="16">
+        <StackPanel Spacing="6">
+            <TextBlock Text="{Binding UpdateMessage}"
+                      FontSize="13"
+                      Foreground="{DynamicResource Text.Primary}"
+                      TextWrapping="Wrap" />
+            <TextBlock Text="{Binding UpdateDetail}"
+                      FontSize="12"
+                      Foreground="{DynamicResource Text.Secondary}"
+                      TextWrapping="Wrap" />
+        </StackPanel>
+        <StackPanel Orientation="Horizontal"
+                    HorizontalAlignment="Right"
+                    Spacing="8">
+            <Button Content="あとで"
+                    Padding="12,6"
+                    Background="{DynamicResource Button.Secondary.Background}"
+                    Foreground="{DynamicResource Button.Secondary.Foreground}"
+                    CornerRadius="6"
+                    FontSize="12"
+                    Click="OnLaterClick"
+                    IsEnabled="{Binding !IsApplyingUpdate}" />
+            <Button Content="更新して再起動"
+                    Padding="12,6"
+                    Background="{DynamicResource Accent.Background}"
+                    Foreground="{DynamicResource Accent.Foreground}"
+                    CornerRadius="6"
+                    FontSize="12"
+                    Click="OnUpdateClick"
+                    IsEnabled="{Binding !IsApplyingUpdate}" />
+        </StackPanel>
+    </StackPanel>
+</Window>
