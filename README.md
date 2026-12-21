@@ -1,136 +1,146 @@
 # AssetScanner
 
-A standalone desktop tool for statically analysing Unity/VRChat packages, scripts, and DLLs. Drop a `.unitypackage`, `.zip`, folder, `.cs`, or `.dll` onto the window and get an instant risk report with offline threat-intelligence cross-checks.
+AssetScanner は、Unity／VRChat 向けのパッケージ、スクリプト、DLL を静的に解析するデスクトップアプリです。ファイルやフォルダーをウィンドウにドロップすると、リスクの評価と検出理由が表示されます。脅威データベースをダウンロードしておけば、オフラインでも既知の脅威と照合できます。
 
-![Screenshot](Screenshot.png)
+![AssetScanner のスキャン結果画面](Screenshot.png)
 
-## Features
+## 主な機能
 
-- **Drag & drop** `.unitypackage`, `.zip`, folders, `.cs`, `.dll`, or `.exe` files
-- **Static analysis** — no execution required, everything stays local
-- **Offline threat intelligence** — cross-references SHA-256 hashes, URLs, and IPs against downloaded databases (MalwareBazaar, URLhaus, Feodo Tracker)
-- **UnityPackage extraction** — handles modern ZIP-format and legacy gzip+tar `.unitypackage` files, plus plain ZIP archives
-- **C# script analysis** — detects dangerous APIs (`Process.Start`, `Assembly.Load`, `DllImport`, `Reflection.Emit`, etc.), obfuscation patterns, and suspicious URLs/IPs
-- **DLL / EXE / PE analysis** — custom lightweight PE parser that inspects imports, sections, and entropy
-- **Whitelist system** — exact SHA-256 hash matching for popular legitimate packages (Poiyomi Toon, VRCFury, PumkinsAvatarTools, GoGoLoco). Modified files fall back to obfuscation-only analysis instead of being blindly trusted
-- **Detailed file breakdown** — click the score card after a scan to see every file grouped by type with individual findings
+- **ドラッグ＆ドロップ**で、`.unitypackage`、`.zip`、フォルダー、`.cs`、`.dll`、`.exe` をスキャンできます。
+- **静的解析**では、対象のコードを実行せず、すべての解析を端末内で行います。
+- **脅威情報との照合**では、SHA-256 ハッシュ、URL、IP アドレスを、ダウンロード済みの MalwareBazaar、URLhaus、Feodo Tracker のデータと照合します。
+- **パッケージの展開**では、ZIP 形式と旧形式（gzip + tar）の `.unitypackage` に加え、通常の ZIP アーカイブにも対応しています。
+- **C# スクリプトの解析**では、注意が必要な API（`Process.Start`、`Assembly.Load`、`DllImport`、`Reflection.Emit` など）の使用箇所、難読化の特徴、不審な URL や IP アドレスを検出します。
+- **DLL／EXE の解析**では、独自の軽量な PE パーサーでインポート情報、セクション、エントロピーを調べます。
+- **許可リスト**では、Poiyomi Toon、VRCFury、PumkinsAvatarTools、GoGoLoco の登録済みファイルを SHA-256 ハッシュで識別します。内容が変わったスクリプトは解析の対象になります。
+- **ファイルの内訳**を確認するには、スキャン後に点数が表示されたカードをクリックします。ファイルが種類別に並び、個別の検出内容を確認できます。
 
-## Supported Formats
+## 対応形式
 
-| Format | Notes |
-|--------|-------|
-| `.unitypackage` | Modern (ZIP) and legacy (gzip+tar) |
-| `.zip` | Plain archives or UnityPackage-wrapped |
-| Folders | Recursively scanned |
-| `.cs` | Individual C# script files |
-| `.dll` | PE/DLL analysis |
-| `.exe` | PE/EXE analysis (imports, entropy, strings) |
+| 形式 | 解析内容・対応範囲 |
+|---|---|
+| `.unitypackage` | ZIP 形式と旧形式（gzip + tar） |
+| `.zip` | 通常の ZIP アーカイブと Unity パッケージ構造の ZIP |
+| フォルダー | サブフォルダーを含めて再帰的にスキャン |
+| `.cs` | 個別の C# スクリプトを解析 |
+| `.dll` | DLL の PE 構造を解析 |
+| `.exe` | PE のインポート情報、エントロピー、文字列を解析 |
 
-## Building
+## ビルドと起動
 
-Requires [.NET 8 SDK](https://dotnet.microsoft.com/download/dotnet/8.0).
+ソースからビルドするには、[.NET 8 SDK](https://dotnet.microsoft.com/download/dotnet/8.0) が必要です。リポジトリのルートで次のコマンドを実行します。
 
 ```bash
 dotnet build AssetScanner.sln
 ```
 
-Run the desktop app:
+デスクトップアプリを起動します。
 
 ```bash
 dotnet run --project AssetScanner.Desktop
 ```
 
-Or launch the built executable directly:
+実行ファイルを直接起動する場合は、先に `dotnet build AssetScanner.sln -c Release` でリリース版をビルドしてください。
 
 **Windows**
+
 ```bash
 AssetScanner.Desktop/bin/Release/net8.0/AssetScanner.Desktop.exe
 ```
 
-**Linux / macOS**
+**Linux／macOS**
+
 ```bash
 AssetScanner.Desktop/bin/Release/net8.0/AssetScanner.Desktop
 ```
 
-> **Note:** Drag-and-drop from Explorer is blocked if the app is running as Administrator (e.g., when launched from Visual Studio elevated). Run the `.exe` directly from Explorer for drag-and-drop to work.
+> **Windows でドラッグ＆ドロップできない場合**
+> 管理者権限で起動した Visual Studio から実行するなど、アプリが管理者権限で動作している場合、Windows はエクスプローラーからのドロップをブロックします。エクスプローラーから通常の権限で `.exe` を起動するか、アプリの「ファイルを選択」を使ってください。
 
-## CI / CD
+## 自動ビルドとリリース（CI/CD）
 
-Every push to `master` triggers a build for **Windows (x64)**, **Linux (x64)**, and **macOS (x64)** via GitHub Actions and updates the **Latest Release** on GitHub automatically.
+`master` に変更をプッシュすると、GitHub Actions が次の 3 環境向けにビルドし、GitHub の最新リリースを自動更新します。Markdown や指定の画像ファイルだけを変更した場合は対象外です。
 
-| Platform | Archive |
-|----------|---------|
+| 対応環境 | 配布ファイル |
+|---|---|
 | Windows x64 | `AssetScanner-win-x64.zip` |
 | Linux x64 | `AssetScanner-linux-x64.zip` |
 | macOS x64 | `AssetScanner-osx-x64.zip` |
 
-No local .NET runtime is required — the published binaries are **self-contained single-file executables**.
+配布版は **.NET ランタイムを含む単一の実行ファイル**です。.NET ランタイムを別途インストールする必要はありません。
 
-Version tags (`v*`) also trigger a full release with all platforms plus **macOS ARM64**.
+バージョンタグ（`v*`）をプッシュすると、上記の 3 環境に **macOS ARM64** を加えたリリースが作成されます。
 
-## Architecture
+## プロジェクト構成
 
 ```
 AssetScanner/
-  Config/           Scanner constants, whitelist data, whitelist checker
-  Ingestion/        UnityPackage / ZIP / folder extraction
+  Config/             スキャナーの定数、許可リストのデータと照合処理
+  Ingestion/          Unity パッケージや ZIP の展開、フォルダーの読み込み
   Analysis/
-    Scripts/          C# script analyser, obfuscation detector
-    Dll/            Custom PE parser, DLL analyser
-  Models/           Core enums and data models (Finding, FileRecord, etc.)
-  Pipeline/           ScanPipeline orchestration
-  Reporting/        ScanReport generation
-  Scoring/          Risk score calculation
-  ThreatIntel/      Offline threat database download & lookup
-  Utils/            Compiled regex patterns
+    Scripts/          C# スクリプトの解析と難読化の検出
+    Dll/              独自の PE パーサーと DLL の解析処理
+  Models/             主要な列挙型とデータモデル（Finding、FileRecord など）
+  Pipeline/           ScanPipeline によるスキャン全体の制御
+  Reporting/          ScanReport の生成
+  Scoring/            リスクスコアの計算
+  ThreatIntel/        オフライン用の脅威データベースの取得と検索
+  Utils/              コンパイル済みの正規表現パターン
 
 AssetScanner.Desktop/
-  ViewModels/         Avalonia MVVM layer
-  Converters/         Colour converters for severity/risk levels
-  MainWindow.axaml    UI layout
+  ViewModels/         Avalonia の MVVM パターンにおけるビューとデータの仲介
+  Converters/         重要度やリスクの色分け、表示文言の日本語化
+  MainWindow.axaml    メイン画面のレイアウト
 ```
 
-## Threat Intelligence
+## 脅威情報
 
-The tool downloads and caches the following public feeds locally (no file uploads):
+画面上部の **「脅威データベースを更新」** をクリックすると、次の公開データをダウンロードして端末内に保存します。スキャン対象のファイルはアップロードされません。
 
-- **MalwareBazaar** — SHA-256 hashes of known malware
-- **URLhaus** — malicious URLs and domains
-- **Feodo Tracker** — IP blocklist of C2 servers
+- **MalwareBazaar** は既知のマルウェアの SHA-256 ハッシュを提供します。
+- **URLhaus** は悪意のある URL とドメインを提供します。
+- **Feodo Tracker** はマルウェアに指令を送るサーバー（C2 サーバー）の IP アドレスのブロックリストを提供します。
 
-Click **Update Threat DB** in the app header to refresh the databases.
+## 許可リストの仕組み
 
-## Whitelist Security
+スクリプトを信頼済みと判定するには、登録されたパスに該当し、**SHA-256 ハッシュが完全に一致する**必要があります。ファイル名を変更しただけでは、この条件を満たせません。
 
-The whitelist uses **exact SHA-256 hash matching**, not just file-name matching. If a file matches a whitelist entry by path but the hash does not match, it is treated as **Modified** (obfuscation-only analysis) rather than being fully trusted. This prevents attackers from renaming malicious files to bypass detection.
+パスが一致してもハッシュが異なる場合は、変更あり（`Modified`）として扱います。通常のスクリプト解析と難読化の検査を行い、検出結果に許可リストのファイルが変更されていることを示す補足を付けます。
 
-To generate hashes for a new known-good package, click **Compute Whitelist Hashes** in the app header, select the package or folder, and paste the generated C# code into `AssetScanner/Config/WhitelistData.cs`.
+安全性を確認済みのパッケージを許可リストに追加する手順は次のとおりです。
 
-## External Sources & Credits
+1. 画面上部の **「許可リスト用ハッシュを計算」** をクリックします。
+2. 対象のパッケージファイルを選択します。
+3. デスクトップに保存された `Whitelist_パッケージ名_日時.cs` を開き、生成された C# コードを `AssetScanner/Config/WhitelistData.cs` に貼り付けます。
 
-### Whitelisted Packages
-SHA-256 hashes for the following popular Unity/VRChat packages are included in the built-in whitelist:
+## 外部データとクレジット
 
-| Package | Author | Source |
-|---------|--------|--------|
-| **Poiyomi Toon** | poiyomi | Popular Unity toon shader package |
+### 許可リストに登録済みのパッケージ
+
+組み込みの許可リストには、次の Unity／VRChat 向けパッケージの SHA-256 ハッシュが含まれています。
+
+| パッケージ | 作者 | 配布元・概要 |
+|---|---|---|
+| **Poiyomi Toon** | poiyomi | Unity 向けのトゥーンシェーダーパッケージ |
 | **VRCFury** | VRCFury | [github.com/VRCFury/VRCFury](https://github.com/VRCFury/VRCFury) |
 | **PumkinsAvatarTools** | rurre | [github.com/rurre/PumkinsAvatarTools](https://github.com/rurre/PumkinsAvatarTools) |
 | **GoGoLoco** | Spokeek | [github.com/Spokeek/goloco](https://github.com/Spokeek/goloco) |
 
-### Threat Intelligence Feeds
-The following free, public security feeds are used for offline cross-referencing:
+### 脅威情報の提供元
 
-| Feed | Provider | URL |
-|------|----------|-----|
+オフラインでの照合には、次の無料で利用できる公開データを使用します。
+
+| データ名 | 提供元 | URL |
+|---|---|---|
 | **MalwareBazaar** | abuse.ch | [bazaar.abuse.ch](https://bazaar.abuse.ch) |
 | **URLhaus** | abuse.ch | [urlhaus.abuse.ch](https://urlhaus.abuse.ch) |
 | **Feodo Tracker** | abuse.ch | [feodotracker.abuse.ch](https://feodotracker.abuse.ch) |
 
-### Frameworks & Libraries
-- **[Avalonia UI](https://avaloniaui.net/)** — Cross-platform .NET UI framework used for the desktop application
-- **.NET 8** — Target runtime and SDK
+### フレームワークとライブラリ
 
-## License
+- **[Avalonia UI](https://avaloniaui.net/)** は、デスクトップアプリで使用するクロスプラットフォーム対応の .NET UI フレームワークです。
+- **.NET 8** を対象ランタイムおよび開発用 SDK として使用しています。
 
-MIT
+## ライセンス
+
+[MIT ライセンス](LICENSE.txt)
