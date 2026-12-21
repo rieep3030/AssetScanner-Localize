@@ -19,13 +19,13 @@ namespace AssetScanner.Desktop.ViewModels;
 
 public sealed class MainViewModel : INotifyPropertyChanged
 {
-    private string _statusText = "Drag a .unitypackage, .zip, folder, .cs, or .dll here, or click to browse";
+    private string _statusText = "フォルダー、.unitypackage、.zip、.cs、.dll をドロップするか、下のボタンで選択してください。";
     private bool _isScanning;
     private bool _isUpdatingDb;
     private bool _isDetailViewVisible;
     private ScanReport? _report;
     private string? _errorMessage;
-    private string _dbStatus = "Threat DB: not loaded";
+    private string _dbStatus = "脅威データベース未読み込み";
 
     private readonly ThreatDatabase _threatDb;
 
@@ -41,11 +41,11 @@ public sealed class MainViewModel : INotifyPropertyChanged
             {
                 _threatDb.Load();
                 var stats = _threatDb.GetStats();
-                DbStatus = $"Threat DB: {stats.MalwareHashes:N0} hashes, {stats.MaliciousDomains:N0} domains, {stats.MaliciousIps:N0} IPs";
+                DbStatus = $"ハッシュ {stats.MalwareHashes:N0} 件、ドメイン {stats.MaliciousDomains:N0} 件、IP {stats.MaliciousIps:N0} 件";
             }
             catch
             {
-                DbStatus = "Threat DB: not loaded — click Update DB to download";
+                DbStatus = "未読み込みです。更新ボタンでダウンロードできます。";
             }
         });
     }
@@ -126,17 +126,17 @@ public sealed class MainViewModel : INotifyPropertyChanged
     public async Task UpdateThreatDbAsync()
     {
         IsUpdatingDb = true;
-        DbStatus = "Downloading threat intel...";
+        DbStatus = "脅威情報をダウンロード中…";
 
         try
         {
             await _threatDb.UpdateAsync();
             var stats = _threatDb.GetStats();
-            DbStatus = $"Threat DB: {stats.MalwareHashes:N0} hashes, {stats.MaliciousDomains:N0} domains, {stats.MaliciousIps:N0} IPs";
+            DbStatus = $"ハッシュ {stats.MalwareHashes:N0} 件、ドメイン {stats.MaliciousDomains:N0} 件、IP {stats.MaliciousIps:N0} 件";
         }
         catch (Exception ex)
         {
-            DbStatus = $"Threat DB update failed: {ex.Message}";
+            DbStatus = $"脅威データベースの更新に失敗しました。{ex.Message}";
         }
         finally
         {
@@ -148,12 +148,12 @@ public sealed class MainViewModel : INotifyPropertyChanged
     {
         var options = new FilePickerOpenOptions
         {
-            Title = "Select a package or file to scan",
+            Title = "スキャンするパッケージまたはファイルを選択",
             AllowMultiple = false,
             FileTypeFilter = new List<FilePickerFileType>
             {
-                new("Unity Packages & Archives") { Patterns = new[] { "*.unitypackage", "*.zip", "*.cs", "*.dll" } },
-                new("All Files") { Patterns = new[] { "*" } },
+                new("Unity パッケージ、ZIP、C#、DLL") { Patterns = new[] { "*.unitypackage", "*.zip", "*.cs", "*.dll" } },
+                new("すべてのファイル") { Patterns = new[] { "*" } },
             }
         };
 
@@ -169,17 +169,17 @@ public sealed class MainViewModel : INotifyPropertyChanged
 
     public async Task<string?> GenerateWhitelistHashesAsync(TopLevel topLevel)
     {
-        StatusText = "Select a folder or .unitypackage to generate whitelist hashes from...";
+        StatusText = "許可リスト用のハッシュを計算する対象を選択してください。";
         try
         {
             var options = new FilePickerOpenOptions
             {
-                Title = "Select a known-good package folder or .unitypackage",
+                Title = "安全性を確認済みのパッケージを選択",
                 AllowMultiple = false,
                 FileTypeFilter = new List<FilePickerFileType>
                 {
-                    new("Unity Package") { Patterns = new[] { "*.unitypackage" } },
-                    new("All Files") { Patterns = new[] { "*" } },
+                    new("Unity パッケージ") { Patterns = new[] { "*.unitypackage" } },
+                    new("すべてのファイル") { Patterns = new[] { "*" } },
                 }
             };
 
@@ -187,19 +187,19 @@ public sealed class MainViewModel : INotifyPropertyChanged
             var file = result.FirstOrDefault();
             if (file is null)
             {
-                StatusText = "Hash generation cancelled.";
+                StatusText = "ハッシュの計算をキャンセルしました。";
                 return null;
             }
 
             var path = file.TryGetLocalPath();
             if (string.IsNullOrEmpty(path))
             {
-                StatusText = "Hash generation cancelled.";
+                StatusText = "ハッシュの計算をキャンセルしました。";
                 return null;
             }
 
             var packageName = Path.GetFileNameWithoutExtension(path);
-            StatusText = $"Generating whitelist hashes for {packageName}...";
+            StatusText = $"{packageName} の許可リスト用ハッシュを計算中…";
 
             string generatedCode;
             if (Directory.Exists(path))
@@ -225,12 +225,12 @@ public sealed class MainViewModel : INotifyPropertyChanged
             var outFile = Path.Combine(desktop, $"Whitelist_{packageName}_{DateTime.Now:yyyyMMdd_HHmmss}.cs");
             await File.WriteAllTextAsync(outFile, generatedCode);
 
-            StatusText = $"Whitelist saved to: {outFile}";
+            StatusText = $"許可リストを {outFile} に保存しました。";
             return outFile;
         }
         catch (Exception ex)
         {
-            StatusText = "Hash generation failed.";
+            StatusText = "ハッシュの計算に失敗しました。";
             ErrorMessage = ex.Message;
             return null;
         }
@@ -240,7 +240,7 @@ public sealed class MainViewModel : INotifyPropertyChanged
     {
         IsScanning = true;
         IsDetailViewVisible = false;
-        StatusText = $"Scanning: {Path.GetFileName(path)}...";
+        StatusText = $"{Path.GetFileName(path)} をスキャン中…";
         ErrorMessage = null;
         Report = null;
         GroupedFindings.Clear();
@@ -253,6 +253,7 @@ public sealed class MainViewModel : INotifyPropertyChanged
 
             if (!string.IsNullOrEmpty(report.Error))
             {
+                StatusText = "スキャンに失敗しました。";
                 ErrorMessage = report.Error;
             }
             else
@@ -285,13 +286,13 @@ public sealed class MainViewModel : INotifyPropertyChanged
                     FileGroups.Add(new FileTypeGroup(tg.Key, tg.ToList()));
                 }
 
-                StatusText = $"Scan complete: {report.RiskLevelLabel} — {report.Score} pts — {report.TotalFindings} finding(s)";
+                StatusText = $"スキャン完了　リスク：{Converters.JapaneseLabelConverter.Label(report.RiskLevelLabel)}　{report.Score} 点　検出 {report.TotalFindings} 件";
             }
         }
         catch (Exception ex)
         {
             ErrorMessage = ex.Message;
-            StatusText = "Scan failed.";
+            StatusText = "スキャンに失敗しました。";
         }
         finally
         {
@@ -370,13 +371,13 @@ public sealed class ScannedFileDetail
 
         if (FindingCount == 0)
         {
-            StatusText = "Clean";
+            StatusText = "検出なし";
             StatusColor = "#22c55e"; // green
         }
         else
         {
             var worst = findings.OrderByDescending(f => SeverityValue(f.Severity)).First();
-            StatusText = $"{FindingCount} finding(s)";
+            StatusText = $"検出 {FindingCount} 件";
             StatusColor = worst.Severity switch
             {
                 "CRITICAL" => "#ef4444",
