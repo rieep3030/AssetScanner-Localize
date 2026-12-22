@@ -18,6 +18,12 @@ public sealed class ThreatDatabase
 {
     private static readonly HttpClient Http = new();
 
+    /// <summary>UpdateAsync が保存する 4 つのファイル。</summary>
+    private static readonly string[] FeedFiles =
+    {
+        "malwarebazaar_full.csv", "urlhaus.csv", "urlhaus_domains.csv", "feodo_tracker.csv",
+    };
+
     private readonly string _dbDirectory;
     private HashSet<string> _malwareHashes = new(StringComparer.OrdinalIgnoreCase);
     private HashSet<string> _maliciousUrls = new(StringComparer.OrdinalIgnoreCase);
@@ -80,6 +86,13 @@ public sealed class ThreatDatabase
 
         Load();
     }
+
+    /// <summary>
+    /// 4 つのファイルのうち最も古い更新日時（UTC）。1 つでも存在しなければ DateTime.MinValue。
+    /// </summary>
+    public DateTime GetOldestUpdateUtc() => FeedFiles
+        .Select(name => Path.Combine(_dbDirectory, name))
+        .Min(path => File.Exists(path) ? File.GetLastWriteTimeUtc(path) : DateTime.MinValue);
 
     /// <summary>
     /// Check if a SHA-256 hash is known malware.
@@ -147,17 +160,30 @@ public sealed class ThreatDatabase
 
     private static async Task DownloadIfAvailable(string url, string destination, CancellationToken ct)
     {
+        // 途中で切れても保存済みのファイルを壊さないよう、一時ファイルに保存し終えてから置き換える
+        var temporary = destination + ".tmp";
         try
         {
             using var response = await Http.GetAsync(url, HttpCompletionOption.ResponseHeadersRead, ct);
             if (!response.IsSuccessStatusCode) return;
 
-            await using var fs = new FileStream(destination, FileMode.Create, FileAccess.Write);
-            await response.Content.CopyToAsync(fs);
+            await using (var fs = new FileStream(temporary, FileMode.Create, FileAccess.Write))
+            {
+                await response.Content.CopyToAsync(fs);
+            }
+            File.Move(temporary, destination, overwrite: true);
         }
         catch
         {
             // If download fails, keep existing cached file if present
+            try
+            {
+                File.Delete(temporary);
+            }
+            catch
+            {
+                // 残っても次回の更新で上書きされる
+            }
         }
     }
 }

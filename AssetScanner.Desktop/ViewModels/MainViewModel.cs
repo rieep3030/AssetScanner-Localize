@@ -42,6 +42,11 @@ public sealed class MainViewModel : INotifyPropertyChanged
     /// <summary>自動更新の間隔。</summary>
     private static readonly TimeSpan AutoInterval = TimeSpan.FromDays(1);
 
+    /// <summary>脅威データベースの一部を取得できなかったときに、再試行するまでの間隔。</summary>
+    private static readonly TimeSpan ThreatDbRetryInterval = TimeSpan.FromHours(3);
+
+    private DateTime _lastThreatDbAttemptUtc = DateTime.MinValue;
+
     private static readonly string ThreatDbDirectory = Path.Combine(
         Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData, Environment.SpecialFolderOption.Create),
         "VrcStorageScanner", "ThreatDB");
@@ -261,21 +266,17 @@ public sealed class MainViewModel : INotifyPropertyChanged
     }
 
     /// <summary>
-    /// 脅威データベースを 1 日以上更新していなければ更新する。
-    /// 失敗した場合は保存済みファイルの日時が変わらないため、次の機会に再試行される。
+    /// 脅威データベースのファイルに、1 日以上更新していないものや存在しないものがあれば更新する。
+    /// 失敗したファイルは日時が変わらないため、ThreatDbRetryInterval を空けて再試行される。
     /// </summary>
     public async Task UpdateThreatDbIfDueAsync()
     {
-        if (IsUpdatingDb || IsScanning)
+        if (IsUpdatingDb || IsScanning || DateTime.UtcNow - _lastThreatDbAttemptUtc < ThreatDbRetryInterval)
             return;
 
         try
         {
-            var latest = Directory.EnumerateFiles(ThreatDbDirectory, "*.csv")
-                .Select(File.GetLastWriteTimeUtc)
-                .DefaultIfEmpty(DateTime.MinValue)
-                .Max();
-            if (DateTime.UtcNow - latest < AutoInterval)
+            if (DateTime.UtcNow - _threatDb.GetOldestUpdateUtc() < AutoInterval)
                 return;
         }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
@@ -283,6 +284,7 @@ public sealed class MainViewModel : INotifyPropertyChanged
             return;
         }
 
+        _lastThreatDbAttemptUtc = DateTime.UtcNow;
         await UpdateThreatDbAsync();
     }
 
