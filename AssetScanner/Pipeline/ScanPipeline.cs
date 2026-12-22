@@ -64,14 +64,19 @@ public static class ScanPipeline
         }
 
         var findings = PackageAnalyzer.Analyze(tree, threatIntel);
+        var nested = NestedArchiveScanner.Scan(tree, threatIntel);
+        findings.AddRange(nested.Findings);
         var (score, level) = RiskScorer.ComputeScore(findings);
 
-        return ScanReport.FromResults(
+        var report = ScanReport.FromResults(
             dirPath,
             score,
             level,
             findings,
             tree.AllEntries.ToList());
+        report.Assets.AddRange(nested.Assets);
+        report.TotalFiles += nested.Assets.Count;
+        return report;
     }
 
     /// <summary>
@@ -130,14 +135,19 @@ public static class ScanPipeline
         }
 
         var findings = PackageAnalyzer.Analyze(tree, threatIntel);
+        var nested = NestedArchiveScanner.Scan(tree, threatIntel);
+        findings.AddRange(nested.Findings);
         var (score, level) = RiskScorer.ComputeScore(findings);
 
-        return ScanReport.FromResults(
+        var report = ScanReport.FromResults(
             record.Path,
             score,
             level,
             findings,
             tree.AllEntries.ToList());
+        report.Assets.AddRange(nested.Assets);
+        report.TotalFiles += nested.Assets.Count;
+        return report;
     }
 }
 

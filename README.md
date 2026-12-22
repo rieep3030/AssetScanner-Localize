@@ -10,10 +10,10 @@ AssetScanner は、Unity／VRChat 向けのパッケージ、スクリプト、D
 
 ## 主な機能
 
-- **ドラッグ＆ドロップ**で、`.unitypackage`、`.zip`、フォルダー、`.cs`、`.dll`、`.exe` をスキャンできます。
+- **ドラッグ＆ドロップ**で、`.unitypackage`、`.zip`、`.7z`、`.rar`、フォルダー、`.cs`、`.dll`、`.exe` をスキャンできます。
 - **静的解析**では、対象のコードを実行せず、すべての解析を端末内で行います。
 - **脅威情報との照合**では、SHA-256 ハッシュ、URL、IP アドレスを、ダウンロード済みの MalwareBazaar、URLhaus、Feodo Tracker のデータと照合します。
-- **パッケージの展開**では、ZIP 形式と旧形式（gzip + tar）の `.unitypackage` に加え、通常の ZIP アーカイブにも対応しています。
+- **パッケージの展開**では、ZIP 形式と旧形式（gzip + tar）の `.unitypackage` に加え、通常の ZIP、7z、RAR アーカイブにも対応しています。中に入っている圧縮ファイルも 5 階層まで開いて調べ、開けないものは警告します。
 - **C# スクリプトの解析**では、注意が必要な API（`Process.Start`、`Assembly.Load`、`DllImport`、`Reflection.Emit` など）の使用箇所、難読化の特徴、不審な URL や IP アドレスを検出します。
 - **DLL／EXE の解析**では、独自の軽量な PE パーサーでインポート情報、セクション、エントロピーを調べます。
 - **許可リスト**では、Poiyomi Toon、VRCFury、PumkinsAvatarTools、GoGoLoco の登録済みファイルを SHA-256 ハッシュで識別します。内容が変わったスクリプトは解析の対象になります。
@@ -25,6 +25,7 @@ AssetScanner は、Unity／VRChat 向けのパッケージ、スクリプト、D
 |---|---|
 | `.unitypackage` | ZIP 形式と旧形式（gzip + tar） |
 | `.zip` | 通常の ZIP アーカイブと Unity パッケージ構造の ZIP |
+| `.7z`／`.rar` | 7z と RAR アーカイブ |
 | フォルダー | サブフォルダーを含めて再帰的にスキャン |
 | `.cs` | 個別の C# スクリプトを解析 |
 | `.dll` | DLL の PE 構造を解析 |

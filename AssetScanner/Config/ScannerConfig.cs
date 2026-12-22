@@ -105,6 +105,11 @@ public static class ScannerConfig
     public const uint PtsDllManyDependents = 15;
     public const uint PtsExcessiveDlls = 15;
 
+    // Nested archives
+    public const uint PtsArchiveNotInspected = 35;
+    public const int MaxNestedArchiveDepth = 5;
+    public const long MaxNestedArchiveBytes = 4L * 1024 * 1024 * 1024;
+
     // Threat intelligence
     public const uint PtsThreatIntelKnownMalwareHash = 200;
     public const uint PtsThreatIntelMaliciousUrl = 100;

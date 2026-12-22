@@ -89,6 +89,7 @@ public enum FindingId
     DllOutsidePlugins,
     DllManyDependents,
     ExcessiveDlls,
+    ArchiveNotInspected,
 
     // Threat intelligence
     ThreatIntelKnownMalwareHash,
