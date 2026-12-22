@@ -1,4 +1,5 @@
 ﻿using Avalonia;
+using Avalonia.Media;
 using System;
 using AssetScanner.Desktop.Services;
 using Velopack;
@@ -63,6 +64,14 @@ class Program
 #if DEBUG
             .WithDeveloperTools()
 #endif
+            // Inter に含まれない日本語は、OS に入っているフォントに頼らず同梱の Noto Sans JP で表示する
+            .With(new FontManagerOptions
+            {
+                FontFallbacks = new[]
+                {
+                    new FontFallback { FontFamily = new FontFamily("avares://AssetScanner.Desktop/Assets/Fonts#Noto Sans JP") },
+                },
+            })
             .WithInterFont()
             .LogToTrace();
 }
