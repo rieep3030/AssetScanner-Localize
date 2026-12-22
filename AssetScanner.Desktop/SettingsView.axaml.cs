@@ -1,4 +1,6 @@
 using System;
+using System.Diagnostics;
+using System.IO;
 using System.Linq;
 using Avalonia;
 using Avalonia.Controls;
@@ -99,6 +101,20 @@ public partial class SettingsView : UserControl
             Save(s => s.ShowContextMenu = enabled);
         else
             Load();
+    }
+
+    /// <summary>インストール先にあるライセンスの一覧を、既定のアプリ（メモ帳など）で開く。</summary>
+    private void OnLicensesClick(object? sender, RoutedEventArgs e)
+    {
+        var path = Path.Combine(AppContext.BaseDirectory, "THIRD-PARTY-NOTICES.txt");
+        try
+        {
+            using var process = Process.Start(new ProcessStartInfo(path) { UseShellExecute = true });
+        }
+        catch (Exception)
+        {
+            LicensesDescription.Text = $"開けませんでした。次のファイルを確認してください。{path}";
+        }
     }
 
     private void OnBackClick(object? sender, RoutedEventArgs e) => BackRequested?.Invoke();

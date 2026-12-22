@@ -9,7 +9,7 @@ namespace AssetScanner.Desktop.Services;
 /// </summary>
 public static class ReleaseNotes
 {
-    public const string Version = "1.2.1";
+    public const string Version = "1.3.0";
 
     public static bool ShouldShow(AppSettings settings) => settings.LastSeenReleaseNotes != Version;
 
@@ -22,9 +22,18 @@ public static class ReleaseNotes
     {
         var items = new List<string>
         {
-            "日本語フォントを同梱しました。どの環境でも日本語が正しく表示されます。",
+            "圧縮ファイルの中にある圧縮ファイルも調べるようになりました。.7z と .rar にも対応しています。",
+            ".NET の DLL の中身も調べるようになりました。",
+            "危険なファイルの見逃しと、版番号を IP アドレスと間違えるなどの誤検出を修正しました。",
+            "調べられなかったファイルがある場合は、警告を表示します。",
+            "スキャン中に別のファイルを入れると、結果が混ざることがある問題を修正しました。",
+            "脅威データベースとの照合を廃止しました。配布元の変更により、データを取得できなくなったためです。",
         };
-        // 1.2.0 のお知らせを表示済みなら、1.2.0 の内容は繰り返さない
+        // 表示済みのバージョンの内容は繰り返さない
+        if (lastSeen == "1.2.1")
+            return items;
+
+        items.Add("日本語フォントを同梱しました。どの環境でも日本語が正しく表示されます。");
         if (lastSeen == "1.2.0")
             return items;
 
