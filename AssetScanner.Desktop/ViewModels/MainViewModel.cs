@@ -35,10 +35,25 @@ public sealed class MainViewModel : INotifyPropertyChanged
     private string? _updateMessage;
     private string? _updateDetail;
     private bool _isApplyingUpdate;
+    private bool _isCheckingForUpdates;
+    private string _updateCheckStatus = "「今すぐ確認」で新しいバージョンを確認できます。";
+    private DateTime _lastUpdateCheckUtc = DateTime.MinValue;
+
+    /// <summary>自動更新の間隔。</summary>
+    private static readonly TimeSpan AutoInterval = TimeSpan.FromDays(1);
+
+    /// <summary>脅威データベースの一部を取得できなかったときに、再試行するまでの間隔。</summary>
+    private static readonly TimeSpan ThreatDbRetryInterval = TimeSpan.FromHours(3);
+
+    private DateTime _lastThreatDbAttemptUtc = DateTime.MinValue;
+
+    private static readonly string ThreatDbDirectory = Path.Combine(
+        Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData, Environment.SpecialFolderOption.Create),
+        "VrcStorageScanner", "ThreatDB");
 
     public MainViewModel()
     {
-        _threatDb = new ThreatDatabase();
+        _threatDb = new ThreatDatabase(ThreatDbDirectory);
         ScanPipeline.ThreatDatabase = _threatDb;
 
         // Try to load existing cached database in background
@@ -147,10 +162,53 @@ public sealed class MainViewModel : INotifyPropertyChanged
         private set => SetField(ref _isApplyingUpdate, value);
     }
 
-    /// <summary>起動時に呼ぶ。新しいバージョンがあれば true を返す。</summary>
+    public bool IsCheckingForUpdates
+    {
+        get => _isCheckingForUpdates;
+        private set => SetField(ref _isCheckingForUpdates, value);
+    }
+
+    /// <summary>設定画面のバージョン欄に表示する、更新の確認結果。</summary>
+    public string UpdateCheckStatus
+    {
+        get => _updateCheckStatus;
+        private set => SetField(ref _updateCheckStatus, value);
+    }
+
+    /// <summary>前回の確認から 1 日以上たっていれば true（起動後の初回も true）。</summary>
+    public bool IsUpdateCheckDue => DateTime.UtcNow - _lastUpdateCheckUtc >= AutoInterval;
+
+    /// <summary>起動時、1 日 1 回、「今すぐ確認」のときに呼ぶ。新しいバージョンがあれば true を返す。</summary>
     public async Task<bool> CheckForUpdatesAsync()
     {
-        var version = await _updater.CheckAsync();
+        if (IsCheckingForUpdates || IsApplyingUpdate)
+            return false;
+        if (!_updater.IsInstalled)
+        {
+            UpdateCheckStatus = "Setup でインストールした場合に確認できます。";
+            return false;
+        }
+
+        IsCheckingForUpdates = true;
+        UpdateCheckStatus = "確認中…";
+        string? version;
+        try
+        {
+            version = await _updater.CheckAsync();
+        }
+        finally
+        {
+            IsCheckingForUpdates = false;
+        }
+
+        if (_updater.LastCheckFailed)
+        {
+            UpdateCheckStatus = "確認できませんでした。インターネット接続を確認してください。";
+            return false;
+        }
+
+        _lastUpdateCheckUtc = DateTime.UtcNow;
+        UpdateCheckStatus = version is null ? "最新のバージョンです。" : $"新しいバージョン {version} があります。";
         if (version is null)
             return false;
 
@@ -205,6 +263,29 @@ public sealed class MainViewModel : INotifyPropertyChanged
     public void HideDetailView()
     {
         IsDetailViewVisible = false;
+    }
+
+    /// <summary>
+    /// 脅威データベースのファイルに、1 日以上更新していないものや存在しないものがあれば更新する。
+    /// 失敗したファイルは日時が変わらないため、ThreatDbRetryInterval を空けて再試行される。
+    /// </summary>
+    public async Task UpdateThreatDbIfDueAsync()
+    {
+        if (IsUpdatingDb || IsScanning || DateTime.UtcNow - _lastThreatDbAttemptUtc < ThreatDbRetryInterval)
+            return;
+
+        try
+        {
+            if (DateTime.UtcNow - _threatDb.GetOldestUpdateUtc() < AutoInterval)
+                return;
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+        {
+            return;
+        }
+
+        _lastThreatDbAttemptUtc = DateTime.UtcNow;
+        await UpdateThreatDbAsync();
     }
 
     public async Task UpdateThreatDbAsync()

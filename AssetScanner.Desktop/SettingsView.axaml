@@ -1,0 +1,275 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             x:Class="AssetScanner.Desktop.SettingsView"
+             x:CompileBindings="False">
+    <Grid RowDefinitions="Auto,*">
+        <StackPanel Orientation="Horizontal"
+                    Spacing="8"
+                    Margin="32,24,32,16">
+            <!-- 戻る。アイコンは Material Symbols（Assets/LICENSE-MaterialSymbols.txt） -->
+            <Button Padding="7"
+                    Background="Transparent"
+                    CornerRadius="6"
+                    ToolTip.Tip="戻る"
+                    AutomationProperties.Name="戻る"
+                    Click="OnBackClick">
+                <PathIcon Width="16"
+                          Height="16"
+                          Foreground="{DynamicResource Text.Secondary}"
+                          Data="M640-80 240-480l400-400 71 71-329 329 329 329-71 71Z" />
+            </Button>
+            <TextBlock Text="設定"
+                      FontSize="16"
+                      VerticalAlignment="Center"
+                      Foreground="{DynamicResource Text.Primary}" />
+        </StackPanel>
+        <!-- スクロールバーが項目に重ならないよう、右側に余白を取る -->
+        <ScrollViewer Grid.Row="1"
+                      Margin="32,0,16,24">
+            <StackPanel Spacing="16"
+                        Margin="0,0,16,0">
+                <StackPanel Spacing="6">
+                    <TextBlock Text="表示"
+                              FontSize="12"
+                              Foreground="{DynamicResource Text.Secondary}" />
+                    <Border Background="{DynamicResource Card.Background}"
+                            BorderBrush="{DynamicResource Border.Default}"
+                            BorderThickness="1"
+                            CornerRadius="8">
+                        <StackPanel>
+                            <Border
+                                    Padding="16,12"
+                                    BorderBrush="{DynamicResource Border.Default}"
+                                    BorderThickness="0,0,0,0">
+                                <Grid ColumnDefinitions="*,Auto">
+                                    <StackPanel Spacing="2"
+                                                VerticalAlignment="Center"
+                                                Margin="0,0,16,0">
+                                        <TextBlock Text="テーマ"
+                                                  FontSize="13"
+                                                  TextWrapping="Wrap"
+                                                  Foreground="{DynamicResource Text.Primary}" />
+                                        <TextBlock Text="画面の配色を選びます。"
+                                                  FontSize="12"
+                                                  TextWrapping="Wrap"
+                                                  Foreground="{DynamicResource Text.Secondary}" />
+                                    </StackPanel>
+                                    <ComboBox Name="ThemeBox"
+                                              Grid.Column="1"
+                                              Width="150"
+                                              FontSize="12"
+                                              VerticalAlignment="Center"
+                                              AutomationProperties.Name="テーマ">
+                                        <ComboBoxItem Tag="System">システムと同じ</ComboBoxItem>
+                                        <ComboBoxItem Tag="Light">ライト</ComboBoxItem>
+                                        <ComboBoxItem Tag="Dark">ダーク</ComboBoxItem>
+                                    </ComboBox>
+                                </Grid>
+                            </Border>
+                        </StackPanel>
+                    </Border>
+                </StackPanel>
+                <StackPanel Name="ResidentSection" Spacing="6">
+                    <TextBlock Text="起動と常駐"
+                              FontSize="12"
+                              Foreground="{DynamicResource Text.Secondary}" />
+                    <Border Background="{DynamicResource Card.Background}"
+                            BorderBrush="{DynamicResource Border.Default}"
+                            BorderThickness="1"
+                            CornerRadius="8">
+                        <StackPanel>
+                            <Border
+                                    Padding="16,12"
+                                    BorderBrush="{DynamicResource Border.Default}"
+                                    BorderThickness="0,0,0,1">
+                                <Grid ColumnDefinitions="*,Auto">
+                                    <StackPanel Spacing="2"
+                                                VerticalAlignment="Center"
+                                                Margin="0,0,16,0">
+                                        <TextBlock Text="コンピューターの起動時に自動で起動"
+                                                  FontSize="13"
+                                                  TextWrapping="Wrap"
+                                                  Foreground="{DynamicResource Text.Primary}" />
+                                        <TextBlock Name="StartupDescription" Text="ウィンドウは開かず、システムトレイに格納します。"
+                                                  FontSize="12"
+                                                  TextWrapping="Wrap"
+                                                  Foreground="{DynamicResource Text.Secondary}" />
+                                    </StackPanel>
+                                    <ToggleSwitch Name="StartupToggle"
+                                                  Grid.Column="1"
+                                                  OnContent="オン"
+                                                  OffContent="オフ"
+                                                  FontSize="12"
+                                                  MinWidth="0"
+                                                  VerticalAlignment="Center"
+                                                  AutomationProperties.Name="コンピューターの起動時に自動で起動" />
+                                </Grid>
+                            </Border>
+                            <Border
+                                    Padding="16,12"
+                                    BorderBrush="{DynamicResource Border.Default}"
+                                    BorderThickness="0,0,0,0">
+                                <Grid ColumnDefinitions="*,Auto">
+                                    <StackPanel Spacing="2"
+                                                VerticalAlignment="Center"
+                                                Margin="0,0,16,0">
+                                        <TextBlock Text="閉じたときトレイに残す"
+                                                  FontSize="13"
+                                                  TextWrapping="Wrap"
+                                                  Foreground="{DynamicResource Text.Primary}" />
+                                        <TextBlock Text="オフにすると、ウィンドウを閉じたときにアプリを終了します。"
+                                                  FontSize="12"
+                                                  TextWrapping="Wrap"
+                                                  Foreground="{DynamicResource Text.Secondary}" />
+                                    </StackPanel>
+                                    <ToggleSwitch Name="KeepInTrayToggle"
+                                                  Grid.Column="1"
+                                                  OnContent="オン"
+                                                  OffContent="オフ"
+                                                  FontSize="12"
+                                                  MinWidth="0"
+                                                  VerticalAlignment="Center"
+                                                  AutomationProperties.Name="閉じたときトレイに残す" />
+                                </Grid>
+                            </Border>
+                        </StackPanel>
+                    </Border>
+                </StackPanel>
+                <StackPanel Name="ExplorerSection" Spacing="6">
+                    <TextBlock Text="エクスプローラー"
+                              FontSize="12"
+                              Foreground="{DynamicResource Text.Secondary}" />
+                    <Border Background="{DynamicResource Card.Background}"
+                            BorderBrush="{DynamicResource Border.Default}"
+                            BorderThickness="1"
+                            CornerRadius="8">
+                        <StackPanel>
+                            <Border
+                                    Padding="16,12"
+                                    BorderBrush="{DynamicResource Border.Default}"
+                                    BorderThickness="0,0,0,0">
+                                <Grid ColumnDefinitions="*,Auto">
+                                    <StackPanel Spacing="2"
+                                                VerticalAlignment="Center"
+                                                Margin="0,0,16,0">
+                                        <TextBlock Text="右クリックメニューに「AssetScanner でスキャン」を表示"
+                                                  FontSize="13"
+                                                  TextWrapping="Wrap"
+                                                  Foreground="{DynamicResource Text.Primary}" />
+                                        <TextBlock Text="Windows 11 では「その他のオプションを表示」の中に表示されます。"
+                                                  FontSize="12"
+                                                  TextWrapping="Wrap"
+                                                  Foreground="{DynamicResource Text.Secondary}" />
+                                    </StackPanel>
+                                    <ToggleSwitch Name="ContextMenuToggle"
+                                                  Grid.Column="1"
+                                                  OnContent="オン"
+                                                  OffContent="オフ"
+                                                  FontSize="12"
+                                                  MinWidth="0"
+                                                  VerticalAlignment="Center"
+                                                  AutomationProperties.Name="右クリックメニューに表示" />
+                                </Grid>
+                            </Border>
+                        </StackPanel>
+                    </Border>
+                </StackPanel>
+                <StackPanel Spacing="6">
+                    <TextBlock Text="更新"
+                              FontSize="12"
+                              Foreground="{DynamicResource Text.Secondary}" />
+                    <Border Background="{DynamicResource Card.Background}"
+                            BorderBrush="{DynamicResource Border.Default}"
+                            BorderThickness="1"
+                            CornerRadius="8">
+                        <StackPanel>
+                            <Border
+                                    Padding="16,12"
+                                    BorderBrush="{DynamicResource Border.Default}"
+                                    BorderThickness="0,0,0,1">
+                                <Grid ColumnDefinitions="*,Auto">
+                                    <StackPanel Spacing="2"
+                                                VerticalAlignment="Center"
+                                                Margin="0,0,16,0">
+                                        <TextBlock Text="アプリの更新を自動で確認"
+                                                  FontSize="13"
+                                                  TextWrapping="Wrap"
+                                                  Foreground="{DynamicResource Text.Primary}" />
+                                        <TextBlock Text="1 日 1 回確認し、新しいバージョンがあればお知らせします。"
+                                                  FontSize="12"
+                                                  TextWrapping="Wrap"
+                                                  Foreground="{DynamicResource Text.Secondary}" />
+                                    </StackPanel>
+                                    <ToggleSwitch Name="AutoCheckUpdatesToggle"
+                                                  Grid.Column="1"
+                                                  OnContent="オン"
+                                                  OffContent="オフ"
+                                                  FontSize="12"
+                                                  MinWidth="0"
+                                                  VerticalAlignment="Center"
+                                                  AutomationProperties.Name="アプリの更新を自動で確認" />
+                                </Grid>
+                            </Border>
+                            <Border
+                                    Padding="16,12"
+                                    BorderBrush="{DynamicResource Border.Default}"
+                                    BorderThickness="0,0,0,1">
+                                <Grid ColumnDefinitions="*,Auto">
+                                    <StackPanel Spacing="2"
+                                                VerticalAlignment="Center"
+                                                Margin="0,0,16,0">
+                                        <TextBlock Text="脅威データベースを自動更新"
+                                                  FontSize="13"
+                                                  TextWrapping="Wrap"
+                                                  Foreground="{DynamicResource Text.Primary}" />
+                                        <TextBlock Text="1 日 1 回、abuse.ch から最新の脅威情報をダウンロードします。"
+                                                  FontSize="12"
+                                                  TextWrapping="Wrap"
+                                                  Foreground="{DynamicResource Text.Secondary}" />
+                                    </StackPanel>
+                                    <ToggleSwitch Name="AutoUpdateThreatDbToggle"
+                                                  Grid.Column="1"
+                                                  OnContent="オン"
+                                                  OffContent="オフ"
+                                                  FontSize="12"
+                                                  MinWidth="0"
+                                                  VerticalAlignment="Center"
+                                                  AutomationProperties.Name="脅威データベースを自動更新" />
+                                </Grid>
+                            </Border>
+                            <Border
+                                    Padding="16,12"
+                                    BorderBrush="{DynamicResource Border.Default}"
+                                    BorderThickness="0,0,0,0">
+                                <Grid ColumnDefinitions="*,Auto">
+                                    <StackPanel Spacing="2"
+                                                VerticalAlignment="Center"
+                                                Margin="0,0,16,0">
+                                        <TextBlock Text="{Binding AppVersion}"
+                                                  FontSize="13"
+                                                  TextWrapping="Wrap"
+                                                  Foreground="{DynamicResource Text.Primary}" />
+                                        <TextBlock Text="{Binding UpdateCheckStatus}"
+                                                  FontSize="12"
+                                                  TextWrapping="Wrap"
+                                                  Foreground="{DynamicResource Text.Secondary}" />
+                                    </StackPanel>
+                                    <Button Grid.Column="1"
+                                            Content="今すぐ確認"
+                                            Padding="12,6"
+                                            Background="{DynamicResource Button.Secondary.Background}"
+                                            Foreground="{DynamicResource Button.Secondary.Foreground}"
+                                            CornerRadius="6"
+                                            FontSize="12"
+                                            VerticalAlignment="Center"
+                                            Click="OnCheckNowClick"
+                                            IsEnabled="{Binding !IsCheckingForUpdates}" />
+                                </Grid>
+                            </Border>
+                        </StackPanel>
+                    </Border>
+                </StackPanel>
+            </StackPanel>
+        </ScrollViewer>
+    </Grid>
+</UserControl>

@@ -141,6 +141,7 @@ jobs:
             --mainExe AssetScanner.exe `
             --packTitle AssetScanner `
             --packAuthors rieep3030 `
+            --icon AssetScanner.Desktop\Assets\app.ico `
             --runtime win-x64 `
             --outputDir .\Releases
 

@@ -1,6 +1,8 @@
 using System;
 using System.IO;
 using System.Text.Json;
+using System.Text.Json.Serialization;
+using Avalonia.Styling;
 
 namespace AssetScanner.Desktop.Services;
 
@@ -11,6 +13,42 @@ namespace AssetScanner.Desktop.Services;
 public sealed class AppSettings
 {
     public WindowSettings? Window { get; set; }
+
+    /// <summary>System（Windows と同じ）、Light、Dark のいずれか。</summary>
+    public string Theme { get; set; } = "System";
+
+    /// <summary>コンピューターの起動時に自動で起動する。更新時の再登録で参照する。</summary>
+    public bool StartWithWindows { get; set; } = true;
+
+    /// <summary>ウィンドウを閉じたとき、終了せずトレイに残す。</summary>
+    public bool KeepInTrayOnClose { get; set; } = true;
+
+    /// <summary>右クリックメニューを表示する。更新時の再登録で参照する。</summary>
+    public bool ShowContextMenu { get; set; } = true;
+
+    public bool AutoCheckUpdates { get; set; } = true;
+
+    public bool AutoUpdateThreatDb { get; set; } = true;
+
+    /// <summary>最後に表示したリリースノートのバージョン。</summary>
+    public string? LastSeenReleaseNotes { get; set; }
+
+    /// <summary>設定ファイルがまだない（初めて起動した）場合は true。</summary>
+    [JsonIgnore]
+    public bool IsFirstRun { get; private set; }
+
+    [JsonIgnore]
+    public ThemeVariant ThemeVariant => Theme switch
+    {
+        "Light" => ThemeVariant.Light,
+        "Dark" => ThemeVariant.Dark,
+        _ => ThemeVariant.Default,
+    };
+
+    /// <summary>アプリ全体で共有する設定。別々に読み込むと、保存時に互いの変更を消してしまう。</summary>
+    public static AppSettings Current => _current ??= Load();
+
+    private static AppSettings? _current;
 
     private static readonly JsonSerializerOptions JsonOptions = new() { WriteIndented = true };
 
@@ -32,7 +70,9 @@ public sealed class AppSettings
     {
         try
         {
-            if (FilePath is not null && File.Exists(FilePath))
+            if (FilePath is not null && !File.Exists(FilePath))
+                return new AppSettings { IsFirstRun = true };
+            if (FilePath is not null)
                 return JsonSerializer.Deserialize<AppSettings>(File.ReadAllText(FilePath)) ?? new AppSettings();
         }
         catch
