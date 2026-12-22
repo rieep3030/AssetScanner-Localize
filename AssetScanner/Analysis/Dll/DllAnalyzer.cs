@@ -111,9 +111,16 @@ public static class DllAnalyzer
         var importFindings = AnalyzeImports(pe.Imports, location);
         findings.AddRange(importFindings);
 
-        // String extraction analysis
-        var stringFindings = AnalyzeStrings(data, location);
-        findings.AddRange(stringFindings);
+        // .NET の DLL は、呼び出す機能の一覧とコード内の文字列も調べる
+        var versions = new HashSet<string>(StringComparer.Ordinal);
+        try
+        {
+            ManagedDllAnalyzer.Analyze(data, location, findings, versions);
+        }
+        finally
+        {
+            findings.AddRange(AnalyzeStrings(data, location, versions));
+        }
     }
 
     private static byte[] ExtractSectionData(byte[] data, PeSection section)
@@ -165,7 +172,7 @@ public static class DllAnalyzer
         return findings;
     }
 
-    private static List<Finding> AnalyzeStrings(byte[] data, string location)
+    private static List<Finding> AnalyzeStrings(byte[] data, string location, HashSet<string> versions)
     {
         var findings = new List<Finding>();
         var strings = ExtractStrings(data, ScannerConfig.DllMinStringLen);
@@ -203,7 +210,7 @@ public static class DllAnalyzer
             // IPs
             foreach (Match m in Patterns.IpPattern.Matches(str))
             {
-                if (Patterns.IsNotIpAddress(str, m)) continue;
+                if (Patterns.IsNotIpAddress(str, m) || versions.Contains(m.Value)) continue;
                 findings.Add(new Finding(
                     FindingId.DllIpHardcoded,
                     Severity.High,
