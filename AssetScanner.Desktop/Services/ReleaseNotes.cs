@@ -9,7 +9,7 @@ namespace AssetScanner.Desktop.Services;
 /// </summary>
 public static class ReleaseNotes
 {
-    public const string Version = "1.2.0";
+    public const string Version = "1.2.1";
 
     public static bool ShouldShow(AppSettings settings) => settings.LastSeenReleaseNotes != Version;
 
@@ -17,9 +17,17 @@ public static class ReleaseNotes
         ? $"AssetScanner {Version} へようこそ"
         : $"バージョン {Version} に更新しました";
 
-    public static IReadOnlyList<string> Items()
+    /// <param name="lastSeen">前回表示したお知らせのバージョン。表示したことがなければ null。</param>
+    public static IReadOnlyList<string> Items(string? lastSeen)
     {
-        var items = new List<string>();
+        var items = new List<string>
+        {
+            "日本語フォントを同梱しました。どの環境でも日本語が正しく表示されます。",
+        };
+        // 1.2.0 のお知らせを表示済みなら、1.2.0 の内容は繰り返さない
+        if (lastSeen == "1.2.0")
+            return items;
+
         // 実際に登録されているときだけ案内する（Portable 版などでは登録されない）
         if (OperatingSystem.IsWindows() && ContextMenuRegistration.IsRegistered)
             items.Add("エクスプローラーの右クリックメニューからスキャンできます。Windows 11 では「その他のオプションを表示」の中にあります。");

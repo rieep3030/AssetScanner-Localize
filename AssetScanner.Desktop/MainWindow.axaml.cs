@@ -219,9 +219,10 @@ public partial class MainWindow : Window
             var settings = AppSettings.Current;
             if (IsVisible && ReleaseNotes.ShouldShow(settings))
             {
+                var notes = ReleaseNotes.Items(settings.LastSeenReleaseNotes);
                 settings.LastSeenReleaseNotes = ReleaseNotes.Version;
                 settings.Save();
-                var dialog = new ReleaseNotesDialog(ReleaseNotes.Title(settings.IsFirstRun), ReleaseNotes.Items());
+                var dialog = new ReleaseNotesDialog(ReleaseNotes.Title(settings.IsFirstRun), notes);
                 if (await dialog.ShowDialog<bool?>(this) == true)
                     ShowSettings();
             }
