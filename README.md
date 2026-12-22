@@ -1,8 +1,6 @@
 # AssetScanner
 
-[Click to Download](https://github.com/rieep3030/AssetScanner-Localize/releases/latest/download/AssetScanner-win-Setup.exe)
-
----
+## [Click to Download](https://github.com/rieep3030/AssetScanner-Localize/releases/latest/download/AssetScanner-win-Setup.exe)
 
 AssetScanner は、Unity／VRChat 向けのパッケージ、スクリプト、DLL を静的に解析するデスクトップアプリです。ファイルやフォルダーをウィンドウにドロップすると、リスクの評価と検出理由が表示されます。
 
