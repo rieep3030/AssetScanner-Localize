@@ -182,9 +182,16 @@ public sealed class MainViewModel : INotifyPropertyChanged
         if (_updateVersion is null || IsApplyingUpdate)
             return false;
 
+        // これ以降、新しいスキャンは始まらない（MainWindow.EnqueueScan が待つ）
         IsApplyingUpdate = true;
         try
         {
+            // 実行中のスキャンを、結果を出す前に終了させない
+            if (IsScanning)
+                UpdateMessage = "スキャンが終わりしだい、ダウンロードを始めます。";
+            while (IsScanning)
+                await Task.Delay(100);
+
             var ready = await _updater.DownloadAndPrepareRestartAsync(percent =>
                 Dispatcher.UIThread.Post(() => UpdateMessage = $"バージョン {_updateVersion} をダウンロード中… {percent}%"));
             if (ready)
@@ -219,7 +226,8 @@ public sealed class MainViewModel : INotifyPropertyChanged
         IsDetailViewVisible = false;
     }
 
-    public async Task PickAndScanFileAsync(TopLevel topLevel)
+    /// <summary>スキャンするファイルを選ぶ画面を開く。選ばなかった場合は null を返す。</summary>
+    public async Task<string?> PickFileAsync(TopLevel topLevel)
     {
         var options = new FilePickerOpenOptions
         {
@@ -234,12 +242,8 @@ public sealed class MainViewModel : INotifyPropertyChanged
 
         var result = await topLevel.StorageProvider.OpenFilePickerAsync(options);
         var file = result.FirstOrDefault();
-        if (file is null) return;
-
-        var path = file.TryGetLocalPath();
-        if (string.IsNullOrEmpty(path)) return;
-
-        await ScanAsync(path);
+        var path = file?.TryGetLocalPath();
+        return string.IsNullOrEmpty(path) ? null : path;
     }
 
     public async Task<string?> GenerateWhitelistHashesAsync(TopLevel topLevel)
