@@ -213,7 +213,7 @@
                             <Border
                                     Padding="16,12"
                                     BorderBrush="{DynamicResource Border.Default}"
-                                    BorderThickness="0,0,0,0">
+                                    BorderThickness="0,0,0,1">
                                 <Grid ColumnDefinitions="*,Auto">
                                     <StackPanel Spacing="2"
                                                 VerticalAlignment="Center"
@@ -237,6 +237,33 @@
                                             VerticalAlignment="Center"
                                             Click="OnCheckNowClick"
                                             IsEnabled="{Binding !IsCheckingForUpdates}" />
+                                </Grid>
+                            </Border>
+                            <Border Padding="16,12">
+                                <Grid ColumnDefinitions="*,Auto">
+                                    <StackPanel Spacing="2"
+                                                VerticalAlignment="Center"
+                                                Margin="0,0,16,0">
+                                        <TextBlock Text="ライセンス情報"
+                                                  FontSize="13"
+                                                  TextWrapping="Wrap"
+                                                  Foreground="{DynamicResource Text.Primary}" />
+                                        <TextBlock Name="LicensesDescription" Text="使用しているソフトウェア、フォント、アイコンのライセンスを表示します。"
+                                                  FontSize="12"
+                                                  TextWrapping="Wrap"
+                                                  Foreground="{DynamicResource Text.Secondary}" />
+                                    </StackPanel>
+                                    <Button Name="LicensesButton"
+                                            Grid.Column="1"
+                                            Content="開く"
+                                            Padding="12,6"
+                                            Background="{DynamicResource Button.Secondary.Background}"
+                                            Foreground="{DynamicResource Button.Secondary.Foreground}"
+                                            CornerRadius="6"
+                                            FontSize="12"
+                                            VerticalAlignment="Center"
+                                            AutomationProperties.Name="ライセンス情報を開く"
+                                            Click="OnLicensesClick" />
                                 </Grid>
                             </Border>
                         </StackPanel>
