@@ -128,7 +128,7 @@ public partial class MainWindow : Window
             ExitApplication();
     }
 
-    // ---- 右クリックメニューからのスキャン ----
+    // ---- スキャンの受け付け ----
 
     /// <summary>後から起動したプロセスの要求を処理する。</summary>
     public void HandleRequest(LaunchRequest request)
@@ -139,7 +139,10 @@ public partial class MainWindow : Window
             EnqueueScan(request.ScanPath);
     }
 
-    /// <summary>スキャンを予約する。スキャン中なら、終わってから順番に実行する。</summary>
+    /// <summary>
+    /// スキャンを予約する。スキャン中なら、終わってから順番に実行する。
+    /// 同時に実行すると結果が混ざるため、ドロップやファイルの選択も必ずここを通す。
+    /// </summary>
     public async void EnqueueScan(string path)
     {
         _scanQueue.Enqueue(path);
@@ -151,7 +154,8 @@ public partial class MainWindow : Window
         {
             while (_scanQueue.Count > 0)
             {
-                while (_viewModel.IsScanning)
+                // 更新中は、途中で再起動して結果が失われるため始めない（更新に失敗したら再開する）
+                while (_viewModel.IsScanning || _viewModel.IsApplyingUpdate)
                     await Task.Delay(100);
                 await _viewModel.ScanAsync(_scanQueue.Dequeue());
             }
@@ -257,9 +261,10 @@ public partial class MainWindow : Window
 
     private void OnSettingsClick(object? sender, RoutedEventArgs e) => ShowSettings();
 
-    private void OnBrowseClick(object? sender, RoutedEventArgs e)
+    private async void OnBrowseClick(object? sender, RoutedEventArgs e)
     {
-        _ = _viewModel.PickAndScanFileAsync(this);
+        if (await _viewModel.PickFileAsync(this) is { } path)
+            EnqueueScan(path);
     }
 
     private void OnComputeHashesClick(object? sender, RoutedEventArgs e)
@@ -297,7 +302,7 @@ public partial class MainWindow : Window
         e.Handled = true;
     }
 
-    private async void OnDrop(object? sender, DragEventArgs e)
+    private void OnDrop(object? sender, DragEventArgs e)
     {
         RestoreDropBorder();
 
@@ -322,8 +327,7 @@ public partial class MainWindow : Window
             return;
         }
 
-        HideSettings();
-        await _viewModel.ScanAsync(path);
+        EnqueueScan(path);
         e.Handled = true;
     }
 
