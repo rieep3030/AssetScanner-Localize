@@ -1,3 +1,4 @@
+using System.Formats.Tar;
 using System.IO.Compression;
 using System.Security.Cryptography;
 using AssetScanner.Analysis;
@@ -205,8 +206,48 @@ public sealed class NestedArchiveScanner
         }
 
         var tree = UnityPackageExtractor.ExtractBytes(data, entry.Path);
-        // 拡張子が .unitypackage でも、中身が通常の ZIP のことがある
-        return tree.AllEntries.Any() ? tree : UnityPackageExtractor.ExtractBytes(data, "archive.zip");
+        using (var archive = new ZipArchive(new MemoryStream(data), ZipArchiveMode.Read))
+        {
+            foreach (var item in archive.Entries)
+            {
+                if (item.FullName.EndsWith('/') || IsUnityPackagePart(item.FullName)) continue;
+                using var stream = item.Open();
+                AddSkippedFile(tree, item.FullName, stream);
+            }
+        }
+        return tree;
+    }
+
+    /// <summary>
+    /// Unity パッケージの構成ファイル（&lt;guid&gt;/asset など）かどうか。
+    /// UnityPackageExtractor はこれ以外のファイルを読み飛ばす。
+    /// </summary>
+    private static bool IsUnityPackagePart(string path)
+    {
+        var parts = path.Split('/', StringSplitOptions.RemoveEmptyEntries);
+        return parts.Length == 2
+            && parts[1].ToLowerInvariant() is "asset" or "asset.meta" or "pathname" or "preview.png";
+    }
+
+    /// <summary>Unity パッケージとして読み飛ばされたファイルを、通常のファイルとして加える。</summary>
+    private static void AddSkippedFile(PackageTree tree, string path, Stream stream)
+    {
+        path = path.Replace('\\', '/');
+        // 通常の ZIP では読み込み済みのことが多いため、同じ内容ならメモリに溜めずに終える。
+        // サイズは確認済みなので、展開量には数えない
+        using var buffer = new MemoryStream();
+        if (tree.TryGet(path, out var loaded) && IsSameContent(stream, loaded!.Data, buffer)) return;
+        stream.CopyTo(buffer);
+        var data = buffer.ToArray();
+
+        // 同じパスで内容が違うものは、上書きせずに番号を付けて両方調べる
+        var key = path;
+        for (var n = 2; tree.TryGet(key, out var existing); n++)
+        {
+            if (existing!.Data.AsSpan().SequenceEqual(data)) return;
+            key = $"[{n}] {path}";
+        }
+        tree.Add(CreateEntry(key, data));
     }
 
     private static byte[] Repack(List<ZipArchiveEntry> entries)
@@ -224,11 +265,40 @@ public sealed class NestedArchiveScanner
         return buffer.ToArray();
     }
 
+    /// <summary>内容が同じか調べる。違う場合は、そこまでに読んだ分を buffer に書き込む。</summary>
+    private static bool IsSameContent(Stream stream, byte[] expected, MemoryStream buffer)
+    {
+        var chunk = new byte[81920];
+        var position = 0;
+        int read;
+        while ((read = stream.Read(chunk, 0, chunk.Length)) > 0)
+        {
+            if (read > expected.Length - position
+                || !chunk.AsSpan(0, read).SequenceEqual(expected.AsSpan(position, read)))
+            {
+                buffer.Write(expected, 0, position);
+                buffer.Write(chunk, 0, read);
+                return false;
+            }
+            position += read;
+        }
+        if (position == expected.Length) return true;
+        buffer.Write(expected, 0, position);
+        return false;
+    }
+
     private PackageTree OpenGzipTar(PackageEntry entry)
     {
         using (var gzip = new GZipStream(new MemoryStream(entry.Data), CompressionMode.Decompress))
             CopyLimited(gzip, Stream.Null);
-        return UnityPackageExtractor.ExtractBytes(entry.Data, entry.Path);
+        var tree = UnityPackageExtractor.ExtractBytes(entry.Data, entry.Path);
+        using var tar = new TarReader(new GZipStream(new MemoryStream(entry.Data), CompressionMode.Decompress));
+        while (tar.GetNextEntry() is { } item)
+        {
+            if (item.DataStream is not null && !IsUnityPackagePart(item.Name))
+                AddSkippedFile(tree, item.Name, item.DataStream);
+        }
+        return tree;
     }
 
     private PackageTree OpenSevenZipOrRar(PackageEntry entry, HashSet<string> problems)
@@ -284,11 +354,11 @@ public sealed class NestedArchiveScanner
     {
         using var buffer = new MemoryStream();
         CopyLimited(stream, buffer);
-        var data = buffer.ToArray();
-        var path = (key ?? "unknown").Replace('\\', '/');
-        tree.Add(new PackageEntry(
-            path, UnityPackageExtractor.ClassifyAssetType(path), data, UnityPackageExtractor.TryGetText(data, path)));
+        tree.Add(CreateEntry((key ?? "unknown").Replace('\\', '/'), buffer.ToArray()));
     }
+
+    private static PackageEntry CreateEntry(string path, byte[] data) =>
+        new(path, UnityPackageExtractor.ClassifyAssetType(path), data, UnityPackageExtractor.TryGetText(data, path));
 
     /// <summary>残りの展開量を減らしながらコピーする。上限を超えたら例外にする。</summary>
     private void CopyLimited(Stream source, Stream target)
