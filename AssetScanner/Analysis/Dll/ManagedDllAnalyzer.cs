@@ -78,6 +78,11 @@ public static class ManagedDllAnalyzer
                 loadsBytes = true;
         }
 
+        // FileStream への書き込みは Stream の呼び出しとして記録され、名前だけでは区別できない。
+        // そのため、書き込み用にファイルを開いているかどうかを調べる
+        if (OpensFileForWriting(pe, reader, apis))
+            apis.Add("System.IO.FileStream::Write");
+
         foreach (var rule in Rules)
             AddApiFinding(rule.Id, rule.Severity, rule.Points, rule.Message, rule.Api);
         AddApiFinding(FindingId.CsAssemblyLoadBytes, Severity.Critical,
@@ -96,6 +101,90 @@ public static class ManagedDllAnalyzer
             findings.Add(new Finding(id, severity, points, location, message)
                 .WithContext("API: " + shown + (hits.Count > 5 ? ", …" : "")));
         }
+    }
+
+    /// <summary>
+    /// new FileStream(...) と File.Open(...) の直前に積まれる引数（FileMode と FileAccess）を読み、
+    /// 書き込み用に開く箇所があるか調べる。引数が定数でなければ、書き込みの呼び出しがあるかどうかで判断する。
+    /// </summary>
+    private static bool OpensFileForWriting(PEReader pe, MetadataReader reader, HashSet<string> apis)
+    {
+        // 命令の 4 バイトの番号 → 引数の数と、最初の引数がパス（string）かどうか
+        var targets = new Dictionary<int, (int Count, bool HasPath)>();
+        foreach (var handle in reader.MemberReferences)
+        {
+            var member = reader.GetMemberReference(handle);
+            if (member.Parent.Kind != HandleKind.TypeReference) continue;
+            var api = $"{TypeName(reader, (TypeReferenceHandle)member.Parent)}::{reader.GetString(member.Name)}";
+            if (api is not ("System.IO.FileStream::.ctor" or "System.IO.File::Open")) continue;
+            var signature = reader.GetBlobBytes(member.Signature);
+            targets[MetadataTokens.GetToken(handle)] = (signature[1], signature.AsSpan(2).IndexOf((byte)0x0E) >= 0);
+        }
+        if (targets.Count == 0) return false;
+
+        var writesStream = apis.Any(a => a.StartsWith("System.IO.Stream::Write", StringComparison.Ordinal)
+            || a.StartsWith("System.IO.Stream::BeginWrite", StringComparison.Ordinal));
+        foreach (var handle in reader.MethodDefinitions)
+        {
+            var address = reader.GetMethodDefinition(handle).RelativeVirtualAddress;
+            if (address == 0) continue;
+            var code = pe.GetMethodBody(address).GetILBytes();
+            for (var i = 0; code is not null && i + 5 <= code.Length; i++)
+            {
+                // newobj（0x73）と call（0x28）
+                if (code[i] is not (0x73 or 0x28)
+                    || !targets.TryGetValue(BitConverter.ToInt32(code, i + 1), out var target))
+                    continue;
+
+                var values = ReadConstants(code, i, target.Count - 1);
+                if (values is null)
+                {
+                    if (writesStream) return true;
+                    continue;
+                }
+                var mode = target.HasPath && values.Length > 0 ? values[0] : 0;
+                var access = target.HasPath ? values.ElementAtOrDefault(1) : values.ElementAtOrDefault(0);
+                // FileMode.Open（3）以外は、ファイルを作成または変更する。FileAccess は 2 のビットが書き込み
+                if (mode is 1 or 2 or 4 or 5 or 6 || (access & 2) != 0) return true;
+            }
+        }
+        return false;
+    }
+
+    /// <summary>end の直前に並ぶ count 個の整数の定数を読む。定数だけでなければ null を返す。</summary>
+    private static int[]? ReadConstants(byte[] code, int end, int count)
+    {
+        for (var start = end - count; start >= 0 && start >= end - count * 5; start--)
+        {
+            var values = new int[count];
+            var position = start;
+            var read = 0;
+            for (; read < count && position < end; read++)
+            {
+                var op = code[position];
+                if (op is >= 0x16 and <= 0x1E) // ldc.i4.0 ～ ldc.i4.8
+                {
+                    values[read] = op - 0x16;
+                    position += 1;
+                }
+                else if (op == 0x1F && position + 2 <= end) // ldc.i4.s
+                {
+                    values[read] = (sbyte)code[position + 1];
+                    position += 2;
+                }
+                else if (op == 0x20 && position + 5 <= end) // ldc.i4
+                {
+                    values[read] = BitConverter.ToInt32(code, position + 1);
+                    position += 5;
+                }
+                else
+                {
+                    break;
+                }
+            }
+            if (read == count && position == end) return values;
+        }
+        return null;
     }
 
     private static string TypeName(MetadataReader reader, TypeReferenceHandle handle)
