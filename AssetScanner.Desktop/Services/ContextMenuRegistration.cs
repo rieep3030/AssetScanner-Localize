@@ -20,6 +20,8 @@ public static class ContextMenuRegistration
     {
         @"Software\Classes\SystemFileAssociations\.unitypackage",
         @"Software\Classes\SystemFileAssociations\.zip",
+        @"Software\Classes\SystemFileAssociations\.7z",
+        @"Software\Classes\SystemFileAssociations\.rar",
         @"Software\Classes\SystemFileAssociations\.cs",
         @"Software\Classes\SystemFileAssociations\.dll",
         @"Software\Classes\Directory",

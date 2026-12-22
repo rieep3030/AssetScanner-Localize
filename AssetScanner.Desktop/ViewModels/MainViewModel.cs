@@ -21,7 +21,7 @@ namespace AssetScanner.Desktop.ViewModels;
 
 public sealed class MainViewModel : INotifyPropertyChanged
 {
-    private string _statusText = "フォルダー、.unitypackage、.zip、.cs、.dll をドロップするか、下のボタンで選択してください。";
+    private string _statusText = "フォルダー、.unitypackage、.zip、.7z、.rar、.cs、.dll をドロップするか、下のボタンで選択してください。";
     private bool _isScanning;
     private bool _isUpdatingDb;
     private bool _isDetailViewVisible;
@@ -317,7 +317,7 @@ public sealed class MainViewModel : INotifyPropertyChanged
             AllowMultiple = false,
             FileTypeFilter = new List<FilePickerFileType>
             {
-                new("Unity パッケージ、ZIP、C#、DLL") { Patterns = new[] { "*.unitypackage", "*.zip", "*.cs", "*.dll" } },
+                new("Unity パッケージ、圧縮ファイル、C#、DLL") { Patterns = new[] { "*.unitypackage", "*.zip", "*.7z", "*.rar", "*.cs", "*.dll" } },
                 new("すべてのファイル") { Patterns = new[] { "*" } },
             }
         };
