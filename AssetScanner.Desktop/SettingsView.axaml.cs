@@ -33,7 +33,6 @@ public partial class SettingsView : UserControl
         ContextMenuToggle.IsCheckedChanged += (_, _) => OnContextMenuChanged();
         KeepInTrayToggle.IsCheckedChanged += (_, _) => Save(s => s.KeepInTrayOnClose = KeepInTrayToggle.IsChecked == true);
         AutoCheckUpdatesToggle.IsCheckedChanged += (_, _) => Save(s => s.AutoCheckUpdates = AutoCheckUpdatesToggle.IsChecked == true);
-        AutoUpdateThreatDbToggle.IsCheckedChanged += (_, _) => Save(s => s.AutoUpdateThreatDb = AutoUpdateThreatDbToggle.IsChecked == true);
     }
 
     /// <summary>現在の設定を画面に反映する。画面を開くたびに呼ぶ。</summary>
@@ -47,7 +46,6 @@ public partial class SettingsView : UserControl
                 .FirstOrDefault(i => (string?)i.Tag == settings.Theme) ?? ThemeBox.Items[0];
             KeepInTrayToggle.IsChecked = settings.KeepInTrayOnClose;
             AutoCheckUpdatesToggle.IsChecked = settings.AutoCheckUpdates;
-            AutoUpdateThreatDbToggle.IsChecked = settings.AutoUpdateThreatDb;
 
             if (OperatingSystem.IsWindows())
             {

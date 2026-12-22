@@ -4,7 +4,7 @@
 
 ---
 
-AssetScanner は、Unity／VRChat 向けのパッケージ、スクリプト、DLL を静的に解析するデスクトップアプリです。ファイルやフォルダーをウィンドウにドロップすると、リスクの評価と検出理由が表示されます。脅威データベースをダウンロードしておけば、オフラインでも既知の脅威と照合できます。
+AssetScanner は、Unity／VRChat 向けのパッケージ、スクリプト、DLL を静的に解析するデスクトップアプリです。ファイルやフォルダーをウィンドウにドロップすると、リスクの評価と検出理由が表示されます。
 
 ![AssetScanner のスキャン結果画面](Screenshot.png)
 
@@ -12,7 +12,6 @@ AssetScanner は、Unity／VRChat 向けのパッケージ、スクリプト、D
 
 - **ドラッグ＆ドロップ**で、`.unitypackage`、`.zip`、`.7z`、`.rar`、フォルダー、`.cs`、`.dll`、`.exe` をスキャンできます。
 - **静的解析**では、対象のコードを実行せず、すべての解析を端末内で行います。
-- **脅威情報との照合**では、SHA-256 ハッシュ、URL、IP アドレスを、ダウンロード済みの MalwareBazaar、URLhaus、Feodo Tracker のデータと照合します。
 - **パッケージの展開**では、ZIP 形式と旧形式（gzip + tar）の `.unitypackage` に加え、通常の ZIP、7z、RAR アーカイブにも対応しています。中に入っている圧縮ファイルも 5 階層まで開いて調べ、開けないものは警告します。
 - **C# スクリプトの解析**では、注意が必要な API（`Process.Start`、`Assembly.Load`、`DllImport`、`Reflection.Emit` など）の使用箇所、難読化の特徴、不審な URL や IP アドレスを検出します。
 - **DLL／EXE の解析**では、独自の軽量な PE パーサーでインポート情報、セクション、エントロピーを調べます。
@@ -89,7 +88,6 @@ AssetScanner/
   Pipeline/           ScanPipeline によるスキャン全体の制御
   Reporting/          ScanReport の生成
   Scoring/            リスクスコアの計算
-  ThreatIntel/        オフライン用の脅威データベースの取得と検索
   Utils/              コンパイル済みの正規表現パターン
 
 AssetScanner.Desktop/
@@ -97,14 +95,6 @@ AssetScanner.Desktop/
   Converters/         重要度やリスクの色分け、表示文言の日本語化
   MainWindow.axaml    メイン画面のレイアウト
 ```
-
-## 脅威情報
-
-画面上部の **「脅威データベースを更新」** をクリックすると、次の公開データをダウンロードして端末内に保存します。スキャン対象のファイルはアップロードされません。
-
-- **MalwareBazaar** は既知のマルウェアの SHA-256 ハッシュを提供します。
-- **URLhaus** は悪意のある URL とドメインを提供します。
-- **Feodo Tracker** はマルウェアに指令を送るサーバー（C2 サーバー）の IP アドレスのブロックリストを提供します。
 
 ## 許可リストの仕組み
 
@@ -130,16 +120,6 @@ AssetScanner.Desktop/
 | **VRCFury** | VRCFury | [github.com/VRCFury/VRCFury](https://github.com/VRCFury/VRCFury) |
 | **PumkinsAvatarTools** | rurre | [github.com/rurre/PumkinsAvatarTools](https://github.com/rurre/PumkinsAvatarTools) |
 | **GoGoLoco** | Spokeek | [github.com/Spokeek/goloco](https://github.com/Spokeek/goloco) |
-
-### 脅威情報の提供元
-
-オフラインでの照合には、次の無料で利用できる公開データを使用します。
-
-| データ名 | 提供元 | URL |
-|---|---|---|
-| **MalwareBazaar** | abuse.ch | [bazaar.abuse.ch](https://bazaar.abuse.ch) |
-| **URLhaus** | abuse.ch | [urlhaus.abuse.ch](https://urlhaus.abuse.ch) |
-| **Feodo Tracker** | abuse.ch | [feodotracker.abuse.ch](https://feodotracker.abuse.ch) |
 
 ### フレームワークとライブラリ
 

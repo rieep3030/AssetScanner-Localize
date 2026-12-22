@@ -5,7 +5,6 @@ using AssetScanner.Analysis;
 using AssetScanner.Config;
 using AssetScanner.Models;
 using AssetScanner.Reporting;
-using AssetScanner.ThreatIntel;
 using SharpCompress.Archives;
 
 namespace AssetScanner.Ingestion;
@@ -27,23 +26,21 @@ public sealed class NestedArchiveScanner
     // 1 つのファイルとしてメモリに読み込める上限
     private static readonly long MaxEntryBytes = Array.MaxLength;
 
-    private readonly ThreatIntelAnalyzer? _threatIntel;
     private long _remainingBytes;
     private bool _warned;
 
     public List<Finding> Findings { get; } = new();
     public List<ReportAsset> Assets { get; } = new();
 
-    private NestedArchiveScanner(ThreatIntelAnalyzer? threatIntel, long maxBytes)
+    private NestedArchiveScanner(long maxBytes)
     {
-        _threatIntel = threatIntel;
         _remainingBytes = maxBytes;
     }
 
     public static NestedArchiveScanner Scan(
-        PackageTree tree, ThreatIntelAnalyzer? threatIntel, long maxBytes = ScannerConfig.MaxNestedArchiveBytes)
+        PackageTree tree, long maxBytes = ScannerConfig.MaxNestedArchiveBytes)
     {
-        var scanner = new NestedArchiveScanner(threatIntel, maxBytes);
+        var scanner = new NestedArchiveScanner(maxBytes);
         scanner.ScanTree(tree, "", 1);
         return scanner;
     }
@@ -86,7 +83,7 @@ public sealed class NestedArchiveScanner
                 Warn(location, problem);
             if (inner is null) continue;
 
-            foreach (var finding in PackageAnalyzer.Analyze(inner, _threatIntel))
+            foreach (var finding in PackageAnalyzer.Analyze(inner))
                 Findings.Add(Relocate(finding, innerPrefix + finding.Location));
             foreach (var asset in inner.AllEntries)
             {

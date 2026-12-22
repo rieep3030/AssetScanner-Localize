@@ -28,8 +28,6 @@ public sealed class AppSettings
 
     public bool AutoCheckUpdates { get; set; } = true;
 
-    public bool AutoUpdateThreatDb { get; set; } = true;
-
     /// <summary>最後に表示したリリースノートのバージョン。</summary>
     public string? LastSeenReleaseNotes { get; set; }
 
