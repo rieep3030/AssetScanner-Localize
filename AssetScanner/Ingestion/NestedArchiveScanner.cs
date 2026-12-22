@@ -18,7 +18,7 @@ public sealed class NestedArchiveScanner
     private enum Kind { None, Zip, GzipTar, SevenZipOrRar, Unsupported }
 
     private const string Encrypted = "Archive contents could not be checked: password-protected";
-    private const string Unreadable = "Archive contents could not be checked: damaged, split, or unreadable";
+    private const string Unreadable = UnityPackageExtractor.Unreadable;
     private const string TooLarge = UnityPackageExtractor.TooLarge;
     private const string TooDeep = "Archive contents could not be checked: nested too deeply";
     private const string Unsupported = "Archive contents could not be checked: unsupported format";

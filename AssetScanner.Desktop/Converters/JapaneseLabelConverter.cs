@@ -68,6 +68,7 @@ public sealed class JapaneseLabelConverter : IValueConverter
         @"Archive contents could not be checked: nested too deeply" => @"圧縮ファイルの中身を確認できませんでした（入れ子が深すぎる）",
         @"Archive contents could not be checked: unsupported format" => @"圧縮ファイルの中身を確認できませんでした（未対応の形式）",
         @"File could not be checked: unreadable" => @"ファイルを読み取れず、確認できませんでした（使用中、アクセス権なし、またはサイズ超過）",
+        @"File could not be checked: original file name is missing" => @"元のファイル名が記録されていないため、種類を判定できず、確認できませんでした",
         @"PE file could not be fully analyzed: damaged or unusual structure" => @"DLL または実行ファイルの構造が壊れているか特殊なため、一部を確認できませんでした",
         @"DLL with a different file extension detected (possible disguise)" => @"別の拡張子が付いた DLL があります。偽装の可能性があります",
         @"Executable program with a different file extension detected (possible disguise)" => @"別の拡張子が付いた実行ファイルがあります。偽装の可能性があります",
