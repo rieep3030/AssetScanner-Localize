@@ -84,9 +84,6 @@ public sealed class JapaneseLabelConverter : IValueConverter
         @"Unicode escape sequences detected in C# script (possible obfuscation)" => @"C# で Unicode エスケープを検出しました。難読化の可能性があります",
         @"URL pointing to unknown domain detected in C# script" => @"C# スクリプトに未知のドメインを指す URL があります",
         @"Hardcoded IP address detected in C# script" => @"C# スクリプトに IP アドレスが直接記述されています",
-        @"SHA-256 matches known malware in MalwareBazaar database" => @"SHA-256 が MalwareBazaar に登録されたマルウェアと一致しました",
-        @"URL matches known malicious entry in URLhaus database" => @"URL が URLhaus に登録された悪意のある URL と一致しました",
-        @"IP address matches known botnet C2 in Feodo Tracker database" => @"IP アドレスが Feodo Tracker に登録されたボットネットの指令サーバーと一致しました",
         _ => TranslateDetails(value)
     };
 

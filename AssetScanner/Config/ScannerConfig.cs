@@ -110,11 +110,6 @@ public static class ScannerConfig
     public const int MaxNestedArchiveDepth = 5;
     public const long MaxNestedArchiveBytes = 4L * 1024 * 1024 * 1024;
 
-    // Threat intelligence
-    public const uint PtsThreatIntelKnownMalwareHash = 200;
-    public const uint PtsThreatIntelMaliciousUrl = 100;
-    public const uint PtsThreatIntelMaliciousIp = 100;
-
     // =========================================================================
     // 3. CONTEXT SCORE REDUCTIONS
     // =========================================================================

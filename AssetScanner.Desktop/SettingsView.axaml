@@ -213,33 +213,6 @@
                             <Border
                                     Padding="16,12"
                                     BorderBrush="{DynamicResource Border.Default}"
-                                    BorderThickness="0,0,0,1">
-                                <Grid ColumnDefinitions="*,Auto">
-                                    <StackPanel Spacing="2"
-                                                VerticalAlignment="Center"
-                                                Margin="0,0,16,0">
-                                        <TextBlock Text="脅威データベースを自動更新"
-                                                  FontSize="13"
-                                                  TextWrapping="Wrap"
-                                                  Foreground="{DynamicResource Text.Primary}" />
-                                        <TextBlock Text="1 日 1 回、abuse.ch から最新の脅威情報をダウンロードします。"
-                                                  FontSize="12"
-                                                  TextWrapping="Wrap"
-                                                  Foreground="{DynamicResource Text.Secondary}" />
-                                    </StackPanel>
-                                    <ToggleSwitch Name="AutoUpdateThreatDbToggle"
-                                                  Grid.Column="1"
-                                                  OnContent="オン"
-                                                  OffContent="オフ"
-                                                  FontSize="12"
-                                                  MinWidth="0"
-                                                  VerticalAlignment="Center"
-                                                  AutomationProperties.Name="脅威データベースを自動更新" />
-                                </Grid>
-                            </Border>
-                            <Border
-                                    Padding="16,12"
-                                    BorderBrush="{DynamicResource Border.Default}"
                                     BorderThickness="0,0,0,0">
                                 <Grid ColumnDefinitions="*,Auto">
                                     <StackPanel Spacing="2"

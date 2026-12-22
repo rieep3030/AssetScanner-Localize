@@ -15,7 +15,6 @@ using AssetScanner.Ingestion;
 using AssetScanner.Models;
 using AssetScanner.Pipeline;
 using AssetScanner.Reporting;
-using AssetScanner.ThreatIntel;
 
 namespace AssetScanner.Desktop.ViewModels;
 
@@ -23,13 +22,10 @@ public sealed class MainViewModel : INotifyPropertyChanged
 {
     private string _statusText = "フォルダー、.unitypackage、.zip、.7z、.rar、.cs、.dll をドロップするか、下のボタンで選択してください。";
     private bool _isScanning;
-    private bool _isUpdatingDb;
     private bool _isDetailViewVisible;
     private ScanReport? _report;
     private string? _errorMessage;
-    private string _dbStatus = "脅威データベース未読み込み";
 
-    private readonly ThreatDatabase _threatDb;
     private readonly UpdateService _updater = new();
     private string? _updateVersion;
     private string? _updateMessage;
@@ -42,58 +38,16 @@ public sealed class MainViewModel : INotifyPropertyChanged
     /// <summary>自動更新の間隔。</summary>
     private static readonly TimeSpan AutoInterval = TimeSpan.FromDays(1);
 
-    /// <summary>脅威データベースの一部を取得できなかったときに、再試行するまでの間隔。</summary>
-    private static readonly TimeSpan ThreatDbRetryInterval = TimeSpan.FromHours(3);
-
-    private DateTime _lastThreatDbAttemptUtc = DateTime.MinValue;
-
-    private static readonly string ThreatDbDirectory = Path.Combine(
-        Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData, Environment.SpecialFolderOption.Create),
-        "VrcStorageScanner", "ThreatDB");
-
-    public MainViewModel()
-    {
-        _threatDb = new ThreatDatabase(ThreatDbDirectory);
-        ScanPipeline.ThreatDatabase = _threatDb;
-
-        // Try to load existing cached database in background
-        _ = Task.Run(() =>
-        {
-            try
-            {
-                _threatDb.Load();
-                var stats = _threatDb.GetStats();
-                DbStatus = $"ハッシュ {stats.MalwareHashes:N0} 件、ドメイン {stats.MaliciousDomains:N0} 件、IP {stats.MaliciousIps:N0} 件";
-            }
-            catch
-            {
-                DbStatus = "未読み込みです。更新ボタンでダウンロードできます。";
-            }
-        });
-    }
-
     public string StatusText
     {
         get => _statusText;
         set => SetField(ref _statusText, value);
     }
 
-    public string DbStatus
-    {
-        get => _dbStatus;
-        set => SetField(ref _dbStatus, value);
-    }
-
     public bool IsScanning
     {
         get => _isScanning;
         set => SetField(ref _isScanning, value);
-    }
-
-    public bool IsUpdatingDb
-    {
-        get => _isUpdatingDb;
-        set => SetField(ref _isUpdatingDb, value);
     }
 
     public bool IsDetailViewVisible
@@ -263,50 +217,6 @@ public sealed class MainViewModel : INotifyPropertyChanged
     public void HideDetailView()
     {
         IsDetailViewVisible = false;
-    }
-
-    /// <summary>
-    /// 脅威データベースのファイルに、1 日以上更新していないものや存在しないものがあれば更新する。
-    /// 失敗したファイルは日時が変わらないため、ThreatDbRetryInterval を空けて再試行される。
-    /// </summary>
-    public async Task UpdateThreatDbIfDueAsync()
-    {
-        if (IsUpdatingDb || IsScanning || DateTime.UtcNow - _lastThreatDbAttemptUtc < ThreatDbRetryInterval)
-            return;
-
-        try
-        {
-            if (DateTime.UtcNow - _threatDb.GetOldestUpdateUtc() < AutoInterval)
-                return;
-        }
-        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
-        {
-            return;
-        }
-
-        _lastThreatDbAttemptUtc = DateTime.UtcNow;
-        await UpdateThreatDbAsync();
-    }
-
-    public async Task UpdateThreatDbAsync()
-    {
-        IsUpdatingDb = true;
-        DbStatus = "脅威情報をダウンロード中…";
-
-        try
-        {
-            await _threatDb.UpdateAsync();
-            var stats = _threatDb.GetStats();
-            DbStatus = $"ハッシュ {stats.MalwareHashes:N0} 件、ドメイン {stats.MaliciousDomains:N0} 件、IP {stats.MaliciousIps:N0} 件";
-        }
-        catch (Exception ex)
-        {
-            DbStatus = $"脅威データベースの更新に失敗しました。{ex.Message}";
-        }
-        finally
-        {
-            IsUpdatingDb = false;
-        }
     }
 
     public async Task PickAndScanFileAsync(TopLevel topLevel)
