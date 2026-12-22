@@ -34,6 +34,9 @@ public sealed class UpdateService
     /// <summary>インストール済みならそのバージョン、そうでなければ null。</summary>
     public string? CurrentVersion => IsInstalled ? _manager!.CurrentVersion?.ToString() : null;
 
+    /// <summary>直前の CheckAsync が、オフラインなどで確認できなかった場合は true。</summary>
+    public bool LastCheckFailed { get; private set; }
+
     /// <summary>新しいバージョンがあればその番号を返す。ない場合や確認できない場合は null。</summary>
     public async Task<string?> CheckAsync()
     {
@@ -43,12 +46,14 @@ public sealed class UpdateService
         try
         {
             _pending = await _manager!.CheckForUpdatesAsync();
+            LastCheckFailed = false;
             return _pending?.TargetFullRelease.Version.ToString();
         }
         catch
         {
             // オフラインなどで確認できないときは黙って続行する
             _pending = null;
+            LastCheckFailed = true;
             return null;
         }
     }

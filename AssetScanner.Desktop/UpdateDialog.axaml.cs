@@ -32,9 +32,13 @@ public partial class UpdateDialog : Window
         if (!await _viewModel.ApplyUpdateAsync()) return;
 
         // ダイアログ → メインウィンドウの順に通常どおり閉じる。
+        // トレイに残さず終了させるため、メインウィンドウは ExitApplication で閉じる。
         // メインウィンドウの Closing でウィンドウ位置が保存され、アプリの終了後に Velopack が更新を適用して再起動する。
         var owner = Owner as Window;
         Close();
-        owner?.Close();
+        if (owner is MainWindow main)
+            main.ExitApplication();
+        else
+            owner?.Close();
     }
 }

@@ -1,0 +1,61 @@
+<Window xmlns="https://github.com/avaloniaui"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        x:Class="AssetScanner.Desktop.ReleaseNotesDialog"
+        x:CompileBindings="False"
+        Title="お知らせ"
+        Icon="/Assets/app.ico"
+        Width="460"
+        SizeToContent="Height"
+        CanResize="False"
+        ShowInTaskbar="False"
+        WindowStartupLocation="CenterOwner"
+        Background="{DynamicResource App.Background}">
+    <StackPanel Margin="24,20"
+                Spacing="14">
+        <TextBlock Name="Heading"
+                  FontSize="13"
+                  TextWrapping="Wrap"
+                  Foreground="{DynamicResource Text.Primary}" />
+        <ItemsControl Name="Notes">
+            <ItemsControl.ItemsPanel>
+                <ItemsPanelTemplate>
+                    <StackPanel Spacing="8" />
+                </ItemsPanelTemplate>
+            </ItemsControl.ItemsPanel>
+            <ItemsControl.ItemTemplate>
+                <DataTemplate>
+                    <Grid ColumnDefinitions="14,*">
+                        <TextBlock Text="・"
+                                  FontSize="12"
+                                  Foreground="{DynamicResource Text.Secondary}" />
+                        <TextBlock Grid.Column="1"
+                                  Text="{Binding}"
+                                  FontSize="12"
+                                  TextWrapping="Wrap"
+                                  Foreground="{DynamicResource Text.Secondary}" />
+                    </Grid>
+                </DataTemplate>
+            </ItemsControl.ItemTemplate>
+        </ItemsControl>
+        <StackPanel Orientation="Horizontal"
+                    HorizontalAlignment="Right"
+                    Spacing="8">
+            <Button Content="設定を開く"
+                    Padding="12,6"
+                    Background="{DynamicResource Button.Secondary.Background}"
+                    Foreground="{DynamicResource Button.Secondary.Foreground}"
+                    CornerRadius="6"
+                    FontSize="12"
+                    Click="OnOpenSettingsClick" />
+            <Button Content="閉じる"
+                    Padding="12,6"
+                    Background="{DynamicResource Accent.Background}"
+                    Foreground="{DynamicResource Accent.Foreground}"
+                    CornerRadius="6"
+                    FontSize="12"
+                    IsDefault="True"
+                    IsCancel="True"
+                    Click="OnCloseClick" />
+        </StackPanel>
+    </StackPanel>
+</Window>

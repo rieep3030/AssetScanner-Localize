@@ -12,7 +12,7 @@ public static class WindowPlacement
 {
     public static void Attach(Window window)
     {
-        var settings = AppSettings.Load();
+        var settings = AppSettings.Current;
         Restore(window, settings.Window);
 
         // 通常表示のときの位置とサイズを覚えておく（最大化中の値は保存しない）
