@@ -50,6 +50,11 @@ public sealed class PackageTree
     public IReadOnlyDictionary<string, PackageEntry> Entries => _entries;
 
     /// <summary>
+    /// 読み込めず、中身を確認できなかったもの。検出項目として利用者に知らせる。
+    /// </summary>
+    public List<(string Path, string Message)> Problems { get; } = new();
+
+    /// <summary>
     /// 追加する。同じパスで内容が違うものがすでにあれば、上書きせずに "[2] パス" のような名前で両方残す。
     /// </summary>
     public void Add(PackageEntry entry)

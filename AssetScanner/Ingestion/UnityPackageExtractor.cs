@@ -6,6 +6,7 @@ using System.Linq;
 using System.Text;
 using System.Threading;
 using System.Threading.Tasks;
+using AssetScanner.Config;
 using AssetScanner.Models;
 
 namespace AssetScanner.Ingestion;
@@ -16,6 +17,9 @@ namespace AssetScanner.Ingestion;
 /// </summary>
 public static class UnityPackageExtractor
 {
+    public const string UnreadableFile = "File could not be checked: unreadable";
+    public const string TooLarge = "Archive contents could not be checked: extraction size limit exceeded";
+
     /// <summary>
     /// Extract a file path and return a populated PackageTree.
     /// </summary>
@@ -34,8 +38,8 @@ public static class UnityPackageExtractor
 
         return fileType switch
         {
-            FileType.UnityPackage => ExtractUnityPackage(data),
-            FileType.Zip => ExtractZip(data),
+            FileType.UnityPackage => ExtractUnityPackage(data, sourcePath),
+            FileType.Zip => ExtractZip(data, sourcePath),
             _ => SingleFileTree(data, sourcePath),
         };
     }
@@ -49,9 +53,9 @@ public static class UnityPackageExtractor
 
         foreach (var file in Directory.EnumerateFiles(dirPath, "*.*", SearchOption.AllDirectories))
         {
+            var relativePath = System.IO.Path.GetRelativePath(dirPath, file).Replace('\\', '/');
             try
             {
-                var relativePath = System.IO.Path.GetRelativePath(dirPath, file).Replace('\\', '/');
                 var data = File.ReadAllBytes(file);
                 var type = ClassifyAssetType(file);
                 var text = TryGetText(data, file);
@@ -59,14 +63,15 @@ public static class UnityPackageExtractor
             }
             catch
             {
-                // Skip unreadable files
+                // 調べられなかったことを知らせ、残りのファイルを続ける
+                tree.Problems.Add((relativePath, UnreadableFile));
             }
         }
 
         return tree;
     }
 
-    private static PackageTree ExtractUnityPackage(byte[] data)
+    private static PackageTree ExtractUnityPackage(byte[] data, string sourcePath)
     {
         var tree = new PackageTree();
 
@@ -75,7 +80,7 @@ public static class UnityPackageExtractor
         {
             using var ms = new MemoryStream(data);
             using var archive = new ZipArchive(ms, ZipArchiveMode.Read);
-            ParseZipArchive(archive, tree);
+            ParseZipArchive(archive, tree, new ExtractionBudget(tree, sourcePath));
             return tree;
         }
 
@@ -84,29 +89,27 @@ public static class UnityPackageExtractor
         {
             using var gzStream = new MemoryStream(data);
             using var gzip = new GZipStream(gzStream, CompressionMode.Decompress);
-            using var tarMs = new MemoryStream();
-            gzip.CopyTo(tarMs);
-            tarMs.Position = 0;
-            ParseTarArchive(tarMs, tree);
+            ParseTarArchive(gzip, tree, new ExtractionBudget(tree, sourcePath));
             return tree;
         }
 
         return tree;
     }
 
-    private static PackageTree ExtractZip(byte[] data)
+    private static PackageTree ExtractZip(byte[] data, string sourcePath)
     {
         var tree = new PackageTree();
+        var budget = new ExtractionBudget(tree, sourcePath);
         using var ms = new MemoryStream(data);
         using var archive = new ZipArchive(ms, ZipArchiveMode.Read);
 
         if (IsUnityPackageZip(archive))
         {
-            ParseZipArchive(archive, tree);
+            ParseZipArchive(archive, tree, budget);
         }
         else
         {
-            ParsePlainZipArchive(archive, tree);
+            ParsePlainZipArchive(archive, tree, budget);
         }
 
         return tree;
@@ -137,7 +140,7 @@ public static class UnityPackageExtractor
         return false;
     }
 
-    private static void ParseZipArchive(ZipArchive archive, PackageTree tree)
+    private static void ParseZipArchive(ZipArchive archive, PackageTree tree, ExtractionBudget budget)
     {
         // Unity packages store each asset under a GUID folder:
         //   <guid>/asset       — the actual file
@@ -145,9 +148,16 @@ public static class UnityPackageExtractor
         //   <guid>/pathname   — the original asset path inside the project
 
         var assets = new Dictionary<string, UnityAsset>(StringComparer.OrdinalIgnoreCase);
+        var others = new List<(string Path, byte[] Data)>();
         foreach (var entry in archive.Entries)
-            CollectUnityAsset(assets, entry.FullName, () => ReadZipEntryBytes(entry)!);
+        {
+            if (entry.FullName.EndsWith('/')) continue;
+            if (ReadZipEntryBytes(entry, budget) is not { } data) continue;
+            if (!CollectUnityAsset(assets, entry.FullName, data))
+                others.Add((entry.FullName, data));
+        }
         AddUnityAssets(assets, tree);
+        AddOtherFiles(others, tree);
     }
 
     /// <summary>
@@ -160,20 +170,20 @@ public static class UnityPackageExtractor
         public byte[]? Meta { get; set; }
     }
 
-    private static void CollectUnityAsset(Dictionary<string, UnityAsset> assets, string name, Func<byte[]> read)
+    /// <summary>Unity パッケージの構成ファイルなら取り込んで true を返す。それ以外は false を返す。</summary>
+    private static bool CollectUnityAsset(Dictionary<string, UnityAsset> assets, string name, byte[] data)
     {
         // "./<guid>/asset" のように書かれることもあるため、"." は無視する
         var parts = name.Split('/', StringSplitOptions.RemoveEmptyEntries).Where(p => p != ".").ToArray();
-        if (parts.Length < 2) return;
+        if (parts.Length < 2) return false;
 
         var fileName = parts[^1].ToLowerInvariant();
-        if (fileName is not ("asset" or "asset.meta" or "pathname")) return;
+        if (fileName is not ("asset" or "asset.meta" or "pathname")) return false;
 
         var guid = string.Join('/', parts[..^1]);
         if (!assets.TryGetValue(guid, out var asset))
             assets[guid] = asset = new UnityAsset();
 
-        var data = read();
         if (fileName == "asset")
             asset.Assets.Add(data);
         else if (fileName == "asset.meta")
@@ -181,6 +191,23 @@ public static class UnityPackageExtractor
         else
             // 2 行目以降に "00" などが付くことがあるため、1 行目だけを使う
             asset.Paths.Add(Encoding.UTF8.GetString(data).Split('\n', '\r', '\0')[0]);
+        return true;
+    }
+
+    /// <summary>
+    /// Unity パッケージの構成ファイル以外も、見逃さないように通常のファイルとして加える。
+    /// </summary>
+    private static void AddOtherFiles(List<(string Path, byte[] Data)> files, PackageTree tree)
+    {
+        foreach (var (name, data) in files)
+        {
+            var path = name.Replace('\\', '/');
+            // Unity が付けるサムネイルは、本当に PNG 画像のときだけ対象から外す
+            if (System.IO.Path.GetFileName(path).Equals("preview.png", StringComparison.OrdinalIgnoreCase)
+                && data.AsSpan().StartsWith((ReadOnlySpan<byte>)[0x89, 0x50, 0x4E, 0x47, 0x0D, 0x0A, 0x1A, 0x0A]))
+                continue;
+            tree.Add(new PackageEntry(path, ClassifyAssetType(path), data, TryGetText(data, path)));
+        }
     }
 
     private static void AddUnityAssets(Dictionary<string, UnityAsset> assets, PackageTree tree)
@@ -206,7 +233,7 @@ public static class UnityPackageExtractor
         }
     }
 
-    private static void ParsePlainZipArchive(ZipArchive archive, PackageTree tree)
+    private static void ParsePlainZipArchive(ZipArchive archive, PackageTree tree, ExtractionBudget budget)
     {
         foreach (var entry in archive.Entries)
         {
@@ -214,7 +241,7 @@ public static class UnityPackageExtractor
             if (entry.FullName.EndsWith('/')) continue;
 
             var path = entry.FullName.Replace('\\', '/');
-            var data = ReadZipEntryBytes(entry);
+            var data = ReadZipEntryBytes(entry, budget);
             if (data is null) continue;
 
             var type = ClassifyAssetType(path);
@@ -223,35 +250,69 @@ public static class UnityPackageExtractor
         }
     }
 
-    private static void ParseTarArchive(Stream tarStream, PackageTree tree)
+    private static void ParseTarArchive(Stream tarStream, PackageTree tree, ExtractionBudget budget)
     {
         using var reader = new System.Formats.Tar.TarReader(tarStream);
 
         var assets = new Dictionary<string, UnityAsset>(StringComparer.OrdinalIgnoreCase);
-        while (reader.GetNextEntry() is { } entry)
+        var others = new List<(string Path, byte[] Data)>();
+        while (!budget.IsExceeded && reader.GetNextEntry() is { } entry)
         {
-            CollectUnityAsset(assets, entry.Name, () =>
-            {
-                using var ms = new MemoryStream();
-                entry.DataStream?.CopyTo(ms);
-                return ms.ToArray();
-            });
+            if (entry.EntryType is System.Formats.Tar.TarEntryType.Directory) continue;
+            var data = entry.DataStream is null ? Array.Empty<byte>() : budget.Read(entry.DataStream);
+            if (data is not null && !CollectUnityAsset(assets, entry.Name, data) && data.Length > 0)
+                others.Add((entry.Name, data));
         }
         AddUnityAssets(assets, tree);
+        AddOtherFiles(others, tree);
     }
 
-    private static byte[]? ReadZipEntryBytes(ZipArchiveEntry? entry)
+    private static byte[]? ReadZipEntryBytes(ZipArchiveEntry? entry, ExtractionBudget budget)
     {
-        if (entry is null) return null;
+        if (entry is null || budget.IsExceeded) return null;
         using var s = entry.Open();
-        using var ms = new MemoryStream();
-        s.CopyTo(ms);
-        return ms.ToArray();
+        return budget.Read(s);
     }
+
+    /// <summary>
+    /// 展開後のサイズを数える。小さな圧縮ファイルが巨大に展開されてメモリを使い切るのを防ぐため、
+    /// 上限を超えたら残りを読まず、確認できなかったことを記録する。
+    /// </summary>
+    private sealed class ExtractionBudget(PackageTree tree, string sourcePath)
+    {
+        private long _remaining = ScannerConfig.MaxNestedArchiveBytes;
+
+        public bool IsExceeded { get; private set; }
+
+        public byte[]? Read(Stream source)
+        {
+            using var target = new MemoryStream();
+            var buffer = new byte[81920];
+            int read;
+            while ((read = source.Read(buffer, 0, buffer.Length)) > 0)
+            {
+                _remaining -= read;
+                if (_remaining < 0 || target.Length + read > Array.MaxLength)
+                {
+                    IsExceeded = true;
+                    tree.Problems.Add((sourcePath, TooLarge));
+                    return null;
+                }
+                target.Write(buffer, 0, read);
+            }
+            return target.ToArray();
+        }
+    }
+
+    /// <summary>
+    /// 小文字の拡張子。Windows はファイル名の末尾の空白とピリオドを無視するため、除いてから判定する。
+    /// </summary>
+    public static string GetExtension(string path) =>
+        System.IO.Path.GetExtension(path.TrimEnd(' ', '.')).ToLowerInvariant();
 
     public static AssetType ClassifyAssetType(string path)
     {
-        var ext = System.IO.Path.GetExtension(path).ToLowerInvariant();
+        var ext = GetExtension(path);
         return ext switch
         {
             ".cs" => AssetType.Script,
@@ -271,13 +332,15 @@ public static class UnityPackageExtractor
 
     public static string? TryGetText(byte[] data, string path)
     {
-        var ext = System.IO.Path.GetExtension(path).ToLowerInvariant();
+        var ext = GetExtension(path);
         var isText = ext is ".cs" or ".shader" or ".txt" or ".json" or ".xml" or ".yaml" or ".yml" or ".meta" or ".prefab" or ".asset" or ".mat" or ".anim" or ".unity";
         if (!isText) return null;
 
         try
         {
-            return Encoding.UTF8.GetString(data);
+            // UTF-16 などで保存されたファイルは、先頭の BOM を見て正しく読む
+            using var reader = new StreamReader(new MemoryStream(data), Encoding.UTF8, detectEncodingFromByteOrderMarks: true);
+            return reader.ReadToEnd();
         }
         catch
         {

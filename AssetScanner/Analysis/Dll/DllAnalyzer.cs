@@ -16,7 +16,25 @@ public static class DllAnalyzer
     public static List<Finding> Analyze(byte[] data, string location)
     {
         var findings = new List<Finding>();
+        try
+        {
+            AnalyzeCore(data, location, findings);
+        }
+        catch (Exception)
+        {
+            // 壊れた DLL が 1 つあっても、それまでの検出結果を残して、ほかのファイルの解析を続ける
+            findings.Add(new Finding(
+                FindingId.PeParseError,
+                Severity.Medium,
+                ScannerConfig.PtsPeParseError,
+                location,
+                "PE file could not be fully analyzed: damaged or unusual structure"));
+        }
+        return findings;
+    }
 
+    private static void AnalyzeCore(byte[] data, string location, List<Finding> findings)
+    {
         var pe = new PeParser(data);
         if (!pe.IsValid)
         {
@@ -26,7 +44,7 @@ public static class DllAnalyzer
                 ScannerConfig.PtsPeInvalidHeader,
                 location,
                 "PE file does not start with valid MZ header"));
-            return findings;
+            return;
         }
 
         // Section analysis
@@ -96,18 +114,14 @@ public static class DllAnalyzer
         // String extraction analysis
         var stringFindings = AnalyzeStrings(data, location);
         findings.AddRange(stringFindings);
-
-        return findings;
     }
 
     private static byte[] ExtractSectionData(byte[] data, PeSection section)
     {
-        if (section.RawAddress + section.RawSize > data.Length)
-            return Array.Empty<byte>();
-
-        var result = new byte[section.RawSize];
-        Buffer.BlockCopy(data, (int)section.RawAddress, result, 0, (int)section.RawSize);
-        return result;
+        // ヘッダーの値がファイルの範囲を超えていても、実際にある部分は調べる
+        var start = Math.Min(section.RawAddress, data.Length);
+        var length = Math.Min(section.RawSize, data.Length - start);
+        return data.AsSpan((int)start, (int)length).ToArray();
     }
 
     private static List<Finding> AnalyzeImports(List<ImportDescriptor> imports, string location)
@@ -189,6 +203,7 @@ public static class DllAnalyzer
             // IPs
             foreach (Match m in Patterns.IpPattern.Matches(str))
             {
+                if (Patterns.IsNotIpAddress(str, m)) continue;
                 findings.Add(new Finding(
                     FindingId.DllIpHardcoded,
                     Severity.High,
