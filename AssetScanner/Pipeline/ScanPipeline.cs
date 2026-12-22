@@ -9,7 +9,6 @@ using AssetScanner.Ingestion;
 using AssetScanner.Models;
 using AssetScanner.Reporting;
 using AssetScanner.Scoring;
-using AssetScanner.ThreatIntel;
 
 namespace AssetScanner.Pipeline;
 
@@ -18,12 +17,6 @@ namespace AssetScanner.Pipeline;
 /// </summary>
 public static class ScanPipeline
 {
-    /// <summary>
-    /// Optional threat intelligence database. When set, scan results are
-    /// cross-referenced against known-malware hashes, URLs, and IPs.
-    /// </summary>
-    public static ThreatDatabase? ThreatDatabase { get; set; }
-
     /// <summary>
     /// Scan a file on disk.
     /// </summary>
@@ -57,14 +50,8 @@ public static class ScanPipeline
     {
         var tree = UnityPackageExtractor.ExtractDirectory(dirPath);
 
-        ThreatIntelAnalyzer? threatIntel = null;
-        if (ThreatDatabase is not null)
-        {
-            threatIntel = new ThreatIntelAnalyzer(ThreatDatabase);
-        }
-
-        var findings = PackageAnalyzer.Analyze(tree, threatIntel);
-        var nested = NestedArchiveScanner.Scan(tree, threatIntel);
+        var findings = PackageAnalyzer.Analyze(tree);
+        var nested = NestedArchiveScanner.Scan(tree);
         findings.AddRange(nested.Findings);
         var (score, level) = RiskScorer.ComputeScore(findings);
 
@@ -128,14 +115,8 @@ public static class ScanPipeline
     {
         var tree = UnityPackageExtractor.ExtractBytes(record.Data, record.Path);
 
-        ThreatIntelAnalyzer? threatIntel = null;
-        if (ThreatDatabase is not null)
-        {
-            threatIntel = new ThreatIntelAnalyzer(ThreatDatabase);
-        }
-
-        var findings = PackageAnalyzer.Analyze(tree, threatIntel);
-        var nested = NestedArchiveScanner.Scan(tree, threatIntel);
+        var findings = PackageAnalyzer.Analyze(tree);
+        var nested = NestedArchiveScanner.Scan(tree);
         findings.AddRange(nested.Findings);
         var (score, level) = RiskScorer.ComputeScore(findings);
 

@@ -7,7 +7,6 @@ using AssetScanner.Analysis.Dll;
 using AssetScanner.Analysis.Scripts;
 using AssetScanner.Config;
 using AssetScanner.Models;
-using AssetScanner.ThreatIntel;
 
 namespace AssetScanner.Analysis;
 
@@ -16,7 +15,7 @@ namespace AssetScanner.Analysis;
 /// </summary>
 public static class PackageAnalyzer
 {
-    public static List<Finding> Analyze(PackageTree tree, ThreatIntelAnalyzer? threatIntel = null)
+    public static List<Finding> Analyze(PackageTree tree)
     {
         var findings = new List<Finding>();
         var entries = tree.AllEntries.ToList();
@@ -77,12 +76,6 @@ public static class PackageAnalyzer
 
         // Package-level checks
         findings.AddRange(PackageLevelChecks(tree));
-
-        // Threat intelligence cross-reference
-        if (threatIntel is not null)
-        {
-            findings.AddRange(threatIntel.Analyze(tree));
-        }
 
         // Context reductions
         ApplyContextReductions(findings, tree);

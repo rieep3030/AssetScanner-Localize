@@ -90,10 +90,5 @@ public enum FindingId
     DllManyDependents,
     ExcessiveDlls,
     ArchiveNotInspected,
-
-    // Threat intelligence
-    ThreatIntelKnownMalwareHash,
-    ThreatIntelMaliciousUrl,
-    ThreatIntelMaliciousIp,
 }
 

@@ -164,7 +164,7 @@ public partial class MainWindow : Window
 
     // ---- お知らせと自動更新 ----
 
-    /// <summary>更新の確認と脅威データベースの更新を、起動直後とその後 30 分ごとに判定する（実行は 1 日 1 回）。</summary>
+    /// <summary>更新の確認を、起動直後とその後 30 分ごとに判定する（実行は 1 日 1 回）。</summary>
     public void StartBackgroundTasks()
     {
         _backgroundTimer = new DispatcherTimer { Interval = TimeSpan.FromSeconds(10) };
@@ -184,9 +184,6 @@ public partial class MainWindow : Window
         {
             while (_isDraining || _viewModel.IsScanning)
                 await Task.Delay(500);
-
-            if (AppSettings.Current.AutoUpdateThreatDb)
-                await _viewModel.UpdateThreatDbIfDueAsync();
 
             await CheckForUpdatesIfDueAsync();
             // トレイに格納中は知らせず、次に画面を開いたときに表示する
@@ -263,11 +260,6 @@ public partial class MainWindow : Window
     private void OnBrowseClick(object? sender, RoutedEventArgs e)
     {
         _ = _viewModel.PickAndScanFileAsync(this);
-    }
-
-    private void OnUpdateDbClick(object? sender, RoutedEventArgs e)
-    {
-        _ = _viewModel.UpdateThreatDbAsync();
     }
 
     private void OnComputeHashesClick(object? sender, RoutedEventArgs e)
