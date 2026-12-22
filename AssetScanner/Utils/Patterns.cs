@@ -17,7 +17,7 @@ public static class Patterns
 
     // IP addresses (rough match)
     public static readonly Regex IpPattern = new(
-        @"\b\d{1,3}\.\d{1,3}\.\d{1,3}\.\d{1,3}\b",
+        @"\b[0-9]{1,3}\.[0-9]{1,3}\.[0-9]{1,3}\.[0-9]{1,3}\b",
         RegexOptions.Compiled);
 
     // Long Base64 strings (>= 50 chars)
