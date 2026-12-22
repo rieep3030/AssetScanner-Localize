@@ -224,9 +224,9 @@ public sealed class NestedArchiveScanner
     /// </summary>
     private static bool IsUnityPackagePart(string path)
     {
-        var parts = path.Split('/', StringSplitOptions.RemoveEmptyEntries);
-        return parts.Length == 2
-            && parts[1].ToLowerInvariant() is "asset" or "asset.meta" or "pathname" or "preview.png";
+        var parts = path.Split('/', StringSplitOptions.RemoveEmptyEntries).Where(p => p != ".").ToArray();
+        return parts.Length >= 2
+            && parts[^1].ToLowerInvariant() is "asset" or "asset.meta" or "pathname" or "preview.png";
     }
 
     /// <summary>Unity パッケージとして読み飛ばされたファイルを、通常のファイルとして加える。</summary>

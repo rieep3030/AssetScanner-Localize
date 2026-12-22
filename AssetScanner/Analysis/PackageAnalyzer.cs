@@ -2,6 +2,7 @@
 using System.Collections.Generic;
 using System.IO;
 using System.Linq;
+using System.Text.RegularExpressions;
 using AssetScanner.Analysis.Dll;
 using AssetScanner.Analysis.Scripts;
 using AssetScanner.Config;
@@ -60,10 +61,18 @@ public static class PackageAnalyzer
         }
 
         // Metadata analysis
+        var packageGuids = CollectMetaGuids(entries);
+        var externalRefScored = false;
         foreach (var entry in entries.Where(e => e.Type == AssetType.Meta || Path.GetExtension(e.Path).Equals(".meta", StringComparison.OrdinalIgnoreCase)))
         {
-            if (entry.Text is not null)
-                findings.AddRange(AnalyzeMeta(entry));
+            if (entry.Text is null) continue;
+            foreach (var finding in AnalyzeMeta(entry, packageGuids))
+            {
+                // すべて表示するが、件数が多いだけで危険と判定されないよう、点数は最初の 1 件だけに付ける
+                if (externalRefScored) finding.Points = 0;
+                externalRefScored = true;
+                findings.Add(finding);
+            }
         }
 
         // Package-level checks
@@ -172,13 +181,34 @@ public static class PackageAnalyzer
         return findings;
     }
 
-    private static List<Finding> AnalyzeMeta(PackageEntry entry)
+    // .meta 自身の ID（行頭の "guid: ..."）
+    private static readonly Regex MetaOwnGuid = new(@"^guid:\s*([0-9a-fA-F]{32})", RegexOptions.Multiline | RegexOptions.Compiled);
+    // ほかのアセットへの参照（"{fileID: ..., guid: ..., type: ...}"）
+    private static readonly Regex MetaReferenceGuid = new(@"\{[^{}]*\bguid:\s*([0-9a-fA-F]{32})", RegexOptions.Compiled);
+    // Unity に標準で入っている素材（0000000000000000e000000000000000 など）と、参照なし（すべて 0）
+    private static readonly Regex BuiltInGuid = new(@"^0{16}[0-9a-fA-F]0{15}$", RegexOptions.Compiled);
+
+    private static HashSet<string> CollectMetaGuids(List<PackageEntry> entries)
+    {
+        var guids = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+        foreach (var text in entries.SelectMany(e => new[] { e.Type == AssetType.Meta ? e.Text : null, e.Meta?.Text }))
+        {
+            if (text is not null && MetaOwnGuid.Match(text) is { Success: true } match)
+                guids.Add(match.Groups[1].Value);
+        }
+        return guids;
+    }
+
+    private static List<Finding> AnalyzeMeta(PackageEntry entry, HashSet<string> packageGuids)
     {
         var findings = new List<Finding>();
         var text = entry.Text ?? string.Empty;
 
         // External references
-        if (text.Contains("external") || text.Contains("../../"))
+        var hasExternalGuid = MetaReferenceGuid.Matches(text)
+            .Select(m => m.Groups[1].Value)
+            .Any(guid => !packageGuids.Contains(guid) && !BuiltInGuid.IsMatch(guid));
+        if (hasExternalGuid || text.Contains("../../"))
         {
             findings.Add(new Finding(
                 FindingId.MetaExternalRef,

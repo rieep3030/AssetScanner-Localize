@@ -144,47 +144,64 @@ public static class UnityPackageExtractor
         //   <guid>/asset.meta  — the .meta file
         //   <guid>/pathname   — the original asset path inside the project
 
-        var entries = archive.Entries.ToList();
-        var guidMap = new Dictionary<string, (ZipArchiveEntry? asset, ZipArchiveEntry? meta, ZipArchiveEntry? pathname)>(StringComparer.OrdinalIgnoreCase);
+        var assets = new Dictionary<string, UnityAsset>(StringComparer.OrdinalIgnoreCase);
+        foreach (var entry in archive.Entries)
+            CollectUnityAsset(assets, entry.FullName, () => ReadZipEntryBytes(entry)!);
+        AddUnityAssets(assets, tree);
+    }
 
-        foreach (var entry in entries)
+    /// <summary>
+    /// GUID フォルダー 1 つ分の内容。同じ名前のファイルが複数入っていても、読み飛ばさずにすべて残す。
+    /// </summary>
+    private sealed class UnityAsset
+    {
+        public List<byte[]> Assets { get; } = new();
+        public List<string> Paths { get; } = new();
+        public byte[]? Meta { get; set; }
+    }
+
+    private static void CollectUnityAsset(Dictionary<string, UnityAsset> assets, string name, Func<byte[]> read)
+    {
+        // "./<guid>/asset" のように書かれることもあるため、"." は無視する
+        var parts = name.Split('/', StringSplitOptions.RemoveEmptyEntries).Where(p => p != ".").ToArray();
+        if (parts.Length < 2) return;
+
+        var fileName = parts[^1].ToLowerInvariant();
+        if (fileName is not ("asset" or "asset.meta" or "pathname")) return;
+
+        var guid = string.Join('/', parts[..^1]);
+        if (!assets.TryGetValue(guid, out var asset))
+            assets[guid] = asset = new UnityAsset();
+
+        var data = read();
+        if (fileName == "asset")
+            asset.Assets.Add(data);
+        else if (fileName == "asset.meta")
+            asset.Meta = data;
+        else
+            // 2 行目以降に "00" などが付くことがあるため、1 行目だけを使う
+            asset.Paths.Add(Encoding.UTF8.GetString(data).Split('\n', '\r', '\0')[0]);
+    }
+
+    private static void AddUnityAssets(Dictionary<string, UnityAsset> assets, PackageTree tree)
+    {
+        foreach (var (guid, asset) in assets)
         {
-            var parts = entry.FullName.Split('/', StringSplitOptions.RemoveEmptyEntries);
-            if (parts.Length < 2) continue;
-            var guid = parts[0];
-            var name = parts[^1];
+            if (asset.Paths.Count == 0)
+                asset.Paths.Add($"Assets/__unknown/{guid}");
 
-            if (!guidMap.TryGetValue(guid, out var tuple))
-                tuple = (null, null, null);
-
-            if (name.Equals("asset", StringComparison.OrdinalIgnoreCase))
-                tuple.asset = entry;
-            else if (name.Equals("asset.meta", StringComparison.OrdinalIgnoreCase))
-                tuple.meta = entry;
-            else if (name.Equals("pathname", StringComparison.OrdinalIgnoreCase))
-                tuple.pathname = entry;
-
-            guidMap[guid] = tuple;
-        }
-
-        foreach (var (guid, (assetEntry, metaEntry, pathnameEntry)) in guidMap)
-        {
-            var path = ReadZipEntryText(pathnameEntry) ?? $"Assets/__unknown/{guid}";
-            var assetData = ReadZipEntryBytes(assetEntry);
-            var metaData = ReadZipEntryBytes(metaEntry);
-
-            if (assetData is not null)
+            foreach (var path in asset.Paths.Distinct())
             {
-                var type = ClassifyAssetType(path);
-                var text = TryGetText(assetData, path);
-                var entry = new PackageEntry(path, type, assetData, text);
-
-                if (metaData is not null)
+                foreach (var data in asset.Assets)
                 {
-                    entry.Meta = new PackageEntry(path + ".meta", AssetType.Meta, metaData, TryGetText(metaData, path + ".meta"));
-                }
+                    var entry = new PackageEntry(path, ClassifyAssetType(path), data, TryGetText(data, path));
+                    if (asset.Meta is not null)
+                    {
+                        entry.Meta = new PackageEntry(path + ".meta", AssetType.Meta, asset.Meta, TryGetText(asset.Meta, path + ".meta"));
+                    }
 
-                tree.Add(entry);
+                    tree.Add(entry);
+                }
             }
         }
     }
@@ -210,51 +227,17 @@ public static class UnityPackageExtractor
     {
         using var reader = new System.Formats.Tar.TarReader(tarStream);
 
-        var entries = new Dictionary<string, (byte[]? asset, byte[]? meta, string? pathname)>(StringComparer.OrdinalIgnoreCase);
-
+        var assets = new Dictionary<string, UnityAsset>(StringComparer.OrdinalIgnoreCase);
         while (reader.GetNextEntry() is { } entry)
         {
-            var name = entry.Name;
-            var parts = name.Split('/', StringSplitOptions.RemoveEmptyEntries);
-            if (parts.Length < 2) continue;
-
-            var guid = parts[0];
-            var fileName = parts[^1];
-
-            if (!entries.TryGetValue(guid, out var tuple))
-                tuple = (null, null, null);
-
-            using var ms = new MemoryStream();
-            entry.DataStream?.CopyTo(ms);
-            var data = ms.ToArray();
-
-            if (fileName.Equals("asset", StringComparison.OrdinalIgnoreCase))
-                tuple.asset = data;
-            else if (fileName.Equals("asset.meta", StringComparison.OrdinalIgnoreCase))
-                tuple.meta = data;
-            else if (fileName.Equals("pathname", StringComparison.OrdinalIgnoreCase))
-                tuple.pathname = Encoding.UTF8.GetString(data);
-
-            entries[guid] = tuple;
-        }
-
-        foreach (var (guid, (assetData, metaData, path)) in entries)
-        {
-            var assetPath = path ?? $"Assets/__unknown/{guid}";
-            if (assetData is not null)
+            CollectUnityAsset(assets, entry.Name, () =>
             {
-                var type = ClassifyAssetType(assetPath);
-                var text = TryGetText(assetData, assetPath);
-                var entry = new PackageEntry(assetPath, type, assetData, text);
-
-                if (metaData is not null)
-                {
-                    entry.Meta = new PackageEntry(assetPath + ".meta", AssetType.Meta, metaData, TryGetText(metaData, assetPath + ".meta"));
-                }
-
-                tree.Add(entry);
-            }
+                using var ms = new MemoryStream();
+                entry.DataStream?.CopyTo(ms);
+                return ms.ToArray();
+            });
         }
+        AddUnityAssets(assets, tree);
     }
 
     private static byte[]? ReadZipEntryBytes(ZipArchiveEntry? entry)
@@ -264,13 +247,6 @@ public static class UnityPackageExtractor
         using var ms = new MemoryStream();
         s.CopyTo(ms);
         return ms.ToArray();
-    }
-
-    private static string? ReadZipEntryText(ZipArchiveEntry? entry)
-    {
-        var bytes = ReadZipEntryBytes(entry);
-        if (bytes is null) return null;
-        return Encoding.UTF8.GetString(bytes);
     }
 
     public static AssetType ClassifyAssetType(string path)
