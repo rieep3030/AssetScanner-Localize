@@ -226,7 +226,7 @@ public sealed class NestedArchiveScanner
     {
         var parts = path.Split('/', StringSplitOptions.RemoveEmptyEntries).Where(p => p != ".").ToArray();
         return parts.Length >= 2
-            && parts[^1].ToLowerInvariant() is "asset" or "asset.meta" or "pathname" or "preview.png";
+            && parts[^1].ToLowerInvariant() is "asset" or "asset.meta" or "pathname";
     }
 
     /// <summary>Unity パッケージとして読み飛ばされたファイルを、通常のファイルとして加える。</summary>
@@ -239,6 +239,11 @@ public sealed class NestedArchiveScanner
         if (tree.TryGet(path, out var loaded) && IsSameContent(stream, loaded!.Data, buffer)) return;
         stream.CopyTo(buffer);
         var data = buffer.ToArray();
+
+        // Unity が付けるサムネイルは、本当に PNG 画像のときだけ対象から外す
+        if (Path.GetFileName(path).Equals("preview.png", StringComparison.OrdinalIgnoreCase)
+            && StartsWith(data, [0x89, 0x50, 0x4E, 0x47, 0x0D, 0x0A, 0x1A, 0x0A]))
+            return;
 
         // 同じパスで内容が違うものは、上書きせずに番号を付けて両方調べる
         var key = path;
