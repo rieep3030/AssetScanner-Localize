@@ -50,13 +50,18 @@ public static class Patterns
         @"(\.\.\/|\.\.\\)",
         RegexOptions.Compiled);
 
+    // C# では、名前とピリオドの間に空白、改行、コメントを入れられる。
+    // 長さに上限を付けて、細工されたファイルで照合に時間がかかり続けるのを防ぐ
+    private const string Gap = @"(?:\s|/\*[^*]{0,200}\*/)*";
+    private const string Dot = Gap + @"\." + Gap;
+
     // C# dangerous API patterns
     public static readonly Regex CsProcessStart = new(
-        @"Process\.Start\s*\(",
+        "Process" + Dot + @"Start\b|\bnew\s+(System" + Dot + "Diagnostics" + Dot + ")?Process" + Gap + @"[({]|\bProcessStartInfo\b",
         RegexOptions.Compiled);
 
     public static readonly Regex CsAssemblyLoad = new(
-        @"Assembly\.Load(File|From)?\s*\(",
+        "Assembly" + Dot + "Load(File|From)?" + Gap + @"\(",
         RegexOptions.Compiled);
 
     public static readonly Regex CsReflectionEmit = new(
@@ -64,11 +69,15 @@ public static class Patterns
         RegexOptions.Compiled);
 
     public static readonly Regex CsWebclient = new(
-        @"(System\.Net\.WebClient|System\.Net\.Http\.HttpClient|UnityWebRequest|TcpClient|UdpClient)",
+        @"(\bWebClient\b|\bHttpClient\b|\bHttpWebRequest\b|UnityWebRequest|TcpClient|UdpClient)",
         RegexOptions.Compiled);
 
     public static readonly Regex CsFileWrite = new(
-        @"(File\.WriteAll(Bytes|Text|Lines)|File\.Delete|Directory\.CreateDirectory|File\.Move|File\.Copy)\s*\(",
+        "(File" + Dot + "(WriteAll(Bytes|Text|Lines)|Delete|Move|Copy)|Directory" + Dot + "CreateDirectory"
+        + @"|\bFile" + Dot + "(WriteAll(Bytes|Text|Lines)Async|AppendAll(Bytes|Text|Lines)(Async)?|AppendText|Create|CreateText|OpenWrite|Replace)"
+        + @"|\bDirectory" + Dot + "(Delete|Move)"
+        + @"|\bnew\s+(System" + Dot + "IO" + Dot + ")?StreamWriter)" + Gap + @"\("
+        + @"|\bnew\s+(System" + Dot + "IO" + Dot + ")?FileStream" + Gap + @"\([^;]{0,500}?\b(FileMode" + Dot + "(Create|CreateNew|Append|OpenOrCreate|Truncate)|FileAccess" + Dot + @"(Write|ReadWrite))\b",
         RegexOptions.Compiled);
 
     public static readonly Regex CsBinaryFormatter = new(
@@ -114,12 +123,41 @@ public static class Patterns
         @"\\u[0-9a-fA-F]{4}",
         RegexOptions.Compiled);
 
+    // URL のホスト名。後ろに続いてよい文字を限り、"github.com。evil.test" のような偽装を許可しない
+    private static readonly Regex UrlHost = new(
+        @"^[a-z]+://(?:[^/\\?#]*@)?([a-z0-9.-]+)(?=$|[/\\?#:<>,&*|`\]}(])",
+        RegexOptions.IgnoreCase | RegexOptions.CultureInvariant | RegexOptions.Compiled);
+
     /// <summary>
-    /// Check if a URL's host is in the whitelist.
+    /// Check if a URL's host is in the whitelist (exact match or subdomain).
     /// </summary>
     public static bool IsSafeDomain(string url)
     {
-        return ScannerConfig.SafeDomains.Any(d => url.Contains(d, StringComparison.OrdinalIgnoreCase));
+        var match = UrlHost.Match(url);
+        if (!match.Success) return false;
+        var host = match.Groups[1].Value.TrimEnd('.');
+        return ScannerConfig.SafeDomains.Any(d =>
+            host.Equals(d, StringComparison.OrdinalIgnoreCase)
+            || host.EndsWith("." + d, StringComparison.OrdinalIgnoreCase));
+    }
+
+    // 直前にあれば版番号とみなす記述（[assembly: AssemblyVersion("1.2.3.4")] と "Version=1.2.3.4"）
+    private static readonly Regex VersionPrefix = new(
+        @"(\bAssembly(File|Informational)?Version(Attribute)?\s*\(\s*""|\bVersion=)$",
+        RegexOptions.Compiled);
+
+    /// <summary>
+    /// IpPattern に一致した箇所のうち、IP アドレスではなく版番号などと判断できるもの。
+    /// </summary>
+    public static bool IsNotIpAddress(string text, Match match)
+    {
+        var parts = match.Value.Split('.').Select(int.Parse).ToArray();
+        if (parts.Any(p => p > 255)) return true;
+        // 0.x.x.x と x.0.0.0 は、通信先として使えない
+        if (parts[0] == 0 || parts.Skip(1).All(p => p == 0)) return true;
+
+        var start = Math.Max(0, match.Index - 64);
+        return VersionPrefix.IsMatch(text.Substring(start, match.Index - start));
     }
 }
 

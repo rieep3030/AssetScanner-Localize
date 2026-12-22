@@ -21,6 +21,8 @@ public static class ScannerConfig
 
     // Structural / path
     public const uint PtsForbiddenExtension = 250;
+    public const uint PtsCautionExtension = 35;
+    public const uint PtsDisguisedDll = 70;
     public const uint PtsPathTraversal = 85;
     public const uint PtsDoubleExtension = 50;
 
@@ -60,7 +62,7 @@ public static class ScannerConfig
     public const uint PtsPeUnnamedSection = 20;
     public const uint PtsPeInflatedSection = 20;
     public const uint PtsPeInvalidHeader = 15;
-    public const uint PtsPeParseError = 5;
+    public const uint PtsPeParseError = 35;
 
     // Import table (DLL)
     public const uint PtsDllImportCreateprocess = 80;
@@ -151,8 +153,12 @@ public static class ScannerConfig
     // =========================================================================
     public static readonly string[] ForbiddenExtensions = new[]
     {
-        "exe", "bat", "cmd", "ps1", "sh", "vbs", "jar", "msi", "scr", "hta", "pif"
+        "exe", "bat", "cmd", "ps1", "sh", "vbs", "jar", "msi", "scr", "hta", "pif",
+        "com", "lnk", "psm1", "vbe", "jse", "wsf", "wsh", "cpl", "msp"
     };
+
+    // Windows で直接実行できるが、説明書などの無害な用途でも配布される拡張子
+    public static readonly string[] CautionExtensions = new[] { "js", "reg" };
 
     // =========================================================================
     // 8. DOMAIN WHITELIST

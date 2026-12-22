@@ -25,6 +25,22 @@ public sealed class PeParser
         IsValid = Parse();
     }
 
+    /// <summary>拡張子に関係なく、中身が Windows の実行ファイル（PE 形式）かどうか。</summary>
+    public static bool HasPeSignature(byte[] data)
+    {
+        if (data.Length < 64 || data[0] != 'M' || data[1] != 'Z') return false;
+        var offset = BinaryPrimitives.ReadInt32LittleEndian(Slice(data, 0x3C, 4));
+        return offset >= 0 && offset <= data.Length - 24
+            && Slice(data, offset, 4).SequenceEqual("PE\0\0"u8);
+    }
+
+    /// <summary>HasPeSignature が true のファイルが、単体では起動できない DLL かどうか。</summary>
+    public static bool HasDllFlag(byte[] data)
+    {
+        var offset = BinaryPrimitives.ReadInt32LittleEndian(Slice(data, 0x3C, 4));
+        return (BinaryPrimitives.ReadUInt16LittleEndian(Slice(data, offset + 22, 2)) & 0x2000) != 0;
+    }
+
     private static ReadOnlySpan<byte> Slice(byte[] data, int offset, int length)
         => new ReadOnlySpan<byte>(data, offset, length);
 
@@ -33,8 +49,8 @@ public sealed class PeParser
         if (_data.Length < 64) return false;
         if (_data[0] != 'M' || _data[1] != 'Z') return false;
 
-        var peOffset = (int)BinaryPrimitives.ReadUInt32LittleEndian(Slice(_data, 0x3C, 4));
-        if (peOffset > _data.Length - 4) return false;
+        var peOffset = BinaryPrimitives.ReadInt32LittleEndian(Slice(_data, 0x3C, 4));
+        if (peOffset < 0 || peOffset > _data.Length - 24) return false;
         if (_data[peOffset] != 'P' || _data[peOffset + 1] != 'E') return false;
 
         var coffOffset = peOffset + 4;
@@ -111,13 +127,14 @@ public sealed class PeParser
         var importSection = Sections.FirstOrDefault(s => importDirRva >= s.VirtualAddress && importDirRva < s.VirtualAddress + s.VirtualSize);
         if (importSection is null) return;
 
-        var importDirFileOffset = importSection.RawAddress + (importDirRva - importSection.VirtualAddress);
+        var importDirFileOffset = (long)importSection.RawAddress + (importDirRva - importSection.VirtualAddress);
         var numDescriptors = (int)(importSize / 20);
 
         for (int i = 0; i < numDescriptors; i++)
         {
-            var descOffset = (int)importDirFileOffset + i * 20;
-            if (descOffset + 20 > _data.Length) break;
+            var offset = importDirFileOffset + i * 20L;
+            if (offset + 20 > _data.Length) break;
+            var descOffset = (int)offset;
 
             var nameRva = BinaryPrimitives.ReadUInt32LittleEndian(Slice(_data, descOffset + 12, 4));
             if (nameRva == 0) break;
@@ -125,7 +142,8 @@ public sealed class PeParser
             var nameSection = Sections.FirstOrDefault(s => nameRva >= s.VirtualAddress && nameRva < s.VirtualAddress + s.VirtualSize);
             if (nameSection is null) continue;
 
-            var nameFileOffset = nameSection.RawAddress + (nameRva - nameSection.VirtualAddress);
+            var nameFileOffset = (long)nameSection.RawAddress + (nameRva - nameSection.VirtualAddress);
+            if (nameFileOffset >= _data.Length) continue;
             var dllName = ReadNullTerminatedAscii((int)nameFileOffset);
             if (string.IsNullOrEmpty(dllName)) continue;
 

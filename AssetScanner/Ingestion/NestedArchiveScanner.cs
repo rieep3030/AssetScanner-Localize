@@ -19,7 +19,7 @@ public sealed class NestedArchiveScanner
 
     private const string Encrypted = "Archive contents could not be checked: password-protected";
     private const string Unreadable = "Archive contents could not be checked: damaged, split, or unreadable";
-    private const string TooLarge = "Archive contents could not be checked: extraction size limit exceeded";
+    private const string TooLarge = UnityPackageExtractor.TooLarge;
     private const string TooDeep = "Archive contents could not be checked: nested too deeply";
     private const string Unsupported = "Archive contents could not be checked: unsupported format";
 
@@ -47,6 +47,9 @@ public sealed class NestedArchiveScanner
 
     private void ScanTree(PackageTree tree, string prefix, int depth)
     {
+        foreach (var (path, message) in tree.Problems)
+            Warn(prefix + path, message);
+
         foreach (var entry in tree.AllEntries)
         {
             var kind = Detect(entry);

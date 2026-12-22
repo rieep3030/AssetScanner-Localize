@@ -232,7 +232,7 @@ public static class ScriptAnalyzer
         foreach (Match m in Patterns.IpPattern.Matches(source))
         {
             var ip = m.Value;
-            if (urls.Add(ip))
+            if (!Patterns.IsNotIpAddress(source, m) && urls.Add(ip))
             {
                 findings.Add(new Finding(
                     FindingId.CsIpHardcoded,

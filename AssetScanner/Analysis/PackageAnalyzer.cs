@@ -6,6 +6,7 @@ using System.Text.RegularExpressions;
 using AssetScanner.Analysis.Dll;
 using AssetScanner.Analysis.Scripts;
 using AssetScanner.Config;
+using AssetScanner.Ingestion;
 using AssetScanner.Models;
 
 namespace AssetScanner.Analysis;
@@ -21,9 +22,18 @@ public static class PackageAnalyzer
         var entries = tree.AllEntries.ToList();
 
         // Structural checks
+        var cautionScored = false;
         foreach (var entry in entries)
         {
             findings.AddRange(StructuralChecks(entry));
+
+            // 件数が多いだけで危険と判定されないよう、点数は最初の 1 件だけに付ける
+            if (CheckCautionExtension(entry) is { } caution)
+            {
+                if (cautionScored) caution.Points = 0;
+                cautionScored = true;
+                findings.Add(caution);
+            }
         }
 
         // Script analysis
@@ -47,7 +57,7 @@ public static class PackageAnalyzer
         }
 
         // DLL / EXE analysis
-        foreach (var entry in entries.Where(e => e.Type == AssetType.Dll || Path.GetExtension(e.Path).Equals(".dll", StringComparison.OrdinalIgnoreCase) || Path.GetExtension(e.Path).Equals(".exe", StringComparison.OrdinalIgnoreCase)))
+        foreach (var entry in entries.Where(e => e.Type == AssetType.Dll || Path.GetExtension(e.Path).Equals(".dll", StringComparison.OrdinalIgnoreCase) || Path.GetExtension(e.Path).Equals(".exe", StringComparison.OrdinalIgnoreCase) || PeParser.HasPeSignature(e.Data)))
         {
             findings.AddRange(DllAnalyzer.Analyze(entry.Data, entry.Path));
         }
@@ -62,7 +72,9 @@ public static class PackageAnalyzer
         // Metadata analysis
         var packageGuids = CollectMetaGuids(entries);
         var externalRefScored = false;
-        foreach (var entry in entries.Where(e => e.Type == AssetType.Meta || Path.GetExtension(e.Path).Equals(".meta", StringComparison.OrdinalIgnoreCase)))
+        // Unity パッケージでは、.meta は独立したファイルではなく各アセットに付属している
+        foreach (var entry in entries.Where(e => e.Type == AssetType.Meta || Path.GetExtension(e.Path).Equals(".meta", StringComparison.OrdinalIgnoreCase))
+            .Concat(entries.Select(e => e.Meta).OfType<PackageEntry>()))
         {
             if (entry.Text is null) continue;
             foreach (var finding in AnalyzeMeta(entry, packageGuids))
@@ -101,7 +113,7 @@ public static class PackageAnalyzer
         }
 
         // Forbidden extension
-        var ext = Path.GetExtension(fileName).TrimStart('.').ToLowerInvariant();
+        var ext = UnityPackageExtractor.GetExtension(fileName).TrimStart('.');
         if (ScannerConfig.ForbiddenExtensions.Contains(ext))
         {
             findings.Add(new Finding(
@@ -110,6 +122,19 @@ public static class PackageAnalyzer
                 ScannerConfig.PtsForbiddenExtension,
                 path,
                 $"Forbidden executable extension (.{ext}) detected in package"));
+        }
+        else if (ext is not ("dll" or "winmd") && PeParser.HasPeSignature(entry.Data))
+        {
+            // 拡張子を変えた実行ファイル。プログラムは .exe と同じ扱いにし、DLL は別の点数にする
+            var isDll = PeParser.HasDllFlag(entry.Data);
+            findings.Add(new Finding(
+                FindingId.MagicMismatch,
+                isDll ? Severity.High : Severity.Critical,
+                isDll ? ScannerConfig.PtsDisguisedDll : ScannerConfig.PtsForbiddenExtension,
+                path,
+                isDll
+                    ? "DLL with a different file extension detected (possible disguise)"
+                    : "Executable program with a different file extension detected (possible disguise)"));
         }
 
         // Double extension (e.g. texture.png.dll)
@@ -128,6 +153,18 @@ public static class PackageAnalyzer
         }
 
         return findings;
+    }
+
+    private static Finding? CheckCautionExtension(PackageEntry entry)
+    {
+        var ext = UnityPackageExtractor.GetExtension(entry.Path).TrimStart('.');
+        if (!ScannerConfig.CautionExtensions.Contains(ext)) return null;
+        return new Finding(
+            FindingId.ForbiddenExtension,
+            Severity.Medium,
+            ScannerConfig.PtsCautionExtension,
+            entry.Path,
+            $"File type that Windows can run directly (.{ext}) detected in package");
     }
 
     private static List<Finding> AnalyzePrefab(PackageEntry entry)
