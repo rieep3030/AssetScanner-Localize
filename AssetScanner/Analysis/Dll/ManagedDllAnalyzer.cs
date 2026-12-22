@@ -129,7 +129,8 @@ public static class ManagedDllAnalyzer
         if (targets.Count == 0) return false;
 
         var writesStream = apis.Any(a => a.StartsWith("System.IO.Stream::Write", StringComparison.Ordinal)
-            || a.StartsWith("System.IO.Stream::BeginWrite", StringComparison.Ordinal));
+            || a.StartsWith("System.IO.Stream::BeginWrite", StringComparison.Ordinal)
+            || a.StartsWith("System.IO.Stream::CopyTo", StringComparison.Ordinal));
         foreach (var handle in reader.MethodDefinitions)
         {
             var method = reader.GetMethodDefinition(handle);
@@ -156,7 +157,8 @@ public static class ManagedDllAnalyzer
                     continue;
 
                 var values = ReadConstants(code, i, target.Count - 1);
-                if (values is null)
+                // FileMode.Open だけを指定した場合は読み書き両用で開くため、定数でない場合と同じく判断する
+                if (values is null || (target.HasPath && values is [3]))
                 {
                     if (writesStream) return true;
                     continue;
