@@ -199,12 +199,21 @@ public static class ScriptAnalyzer
 
     private static List<uint> MatchingLines(Regex pattern, string source)
     {
+        // 複数行にまたがる場合は、開始行を返す
         var lines = new List<uint>();
-        var allLines = source.Split(['\n', '\r'], StringSplitOptions.None);
-        for (uint i = 0; i < allLines.Length; i++)
+        uint line = 1;
+        var position = 0;
+        foreach (Match match in pattern.Matches(source))
         {
-            if (pattern.IsMatch(allLines[i]))
-                lines.Add(i + 1);
+            for (; position < match.Index; position++)
+            {
+                // CRLF は 1 つの改行として数える
+                if (source[position] == '\n'
+                    || (source[position] == '\r' && (position + 1 >= source.Length || source[position + 1] != '\n')))
+                    line++;
+            }
+            if (lines.Count == 0 || lines[^1] != line)
+                lines.Add(line);
         }
         return lines;
     }

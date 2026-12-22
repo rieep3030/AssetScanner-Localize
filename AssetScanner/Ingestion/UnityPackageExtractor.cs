@@ -18,6 +18,8 @@ namespace AssetScanner.Ingestion;
 public static class UnityPackageExtractor
 {
     public const string UnreadableFile = "File could not be checked: unreadable";
+    public const string Unreadable = "Archive contents could not be checked: damaged, split, or unreadable";
+    public const string UnknownFileType = "File could not be checked: original file name is missing";
     public const string TooLarge = "Archive contents could not be checked: extraction size limit exceeded";
 
     /// <summary>
@@ -73,6 +75,15 @@ public static class UnityPackageExtractor
 
     private static PackageTree ExtractUnityPackage(byte[] data, string sourcePath)
     {
+        var tree = ReadUnityPackage(data, sourcePath);
+        // 空や壊れたパッケージを、検出なしと表示しない
+        if (tree.Entries.Count == 0 && tree.Problems.Count == 0)
+            tree.Problems.Add((sourcePath, Unreadable));
+        return tree;
+    }
+
+    private static PackageTree ReadUnityPackage(byte[] data, string sourcePath)
+    {
         var tree = new PackageTree();
 
         // Modern UnityPackage: ZIP
@@ -118,10 +129,12 @@ public static class UnityPackageExtractor
     /// <summary>
     /// Heuristic: if a ZIP contains entries named "pathname" or "asset" inside sub-folders,
     /// it's likely a UnityPackage. Otherwise treat as a plain folder ZIP.
+    /// 素材が 1 つだけのパッケージもあるため、同じフォルダーに両方あれば 1 組でも Unity パッケージとみなす。
     /// </summary>
     private static bool IsUnityPackageZip(ZipArchive archive)
     {
         int markers = 0;
+        var folders = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
         foreach (var entry in archive.Entries)
         {
             var parts = entry.FullName.Split('/', StringSplitOptions.RemoveEmptyEntries);
@@ -134,6 +147,11 @@ public static class UnityPackageExtractor
                     markers++;
                     if (markers >= 3)
                         return true;
+
+                    var folder = string.Join('/', parts[..^1]);
+                    if (folders.TryGetValue(folder, out var other) && !other.Equals(name, StringComparison.OrdinalIgnoreCase))
+                        return true;
+                    folders[folder] = name;
                 }
             }
         }
@@ -215,7 +233,11 @@ public static class UnityPackageExtractor
         foreach (var (guid, asset) in assets)
         {
             if (asset.Paths.Count == 0)
+            {
                 asset.Paths.Add($"Assets/__unknown/{guid}");
+                if (asset.Assets.Count > 0)
+                    tree.Problems.Add(($"Assets/__unknown/{guid}", UnknownFileType));
+            }
 
             foreach (var path in asset.Paths.Distinct())
             {
@@ -340,7 +362,9 @@ public static class UnityPackageExtractor
         {
             // UTF-16 などで保存されたファイルは、先頭の BOM を見て正しく読む
             using var reader = new StreamReader(new MemoryStream(data), Encoding.UTF8, detectEncodingFromByteOrderMarks: true);
-            return reader.ReadToEnd();
+            var text = reader.ReadToEnd();
+            // BOM のない UTF-16 は、文字の間に NUL が残る。検出を妨げるため取り除く
+            return ext == ".cs" ? text.Replace("\0", "") : text;
         }
         catch
         {

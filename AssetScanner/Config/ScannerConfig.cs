@@ -61,7 +61,7 @@ public static class ScannerConfig
     public const uint PtsPeWriteExecuteSection = 40;
     public const uint PtsPeUnnamedSection = 20;
     public const uint PtsPeInflatedSection = 20;
-    public const uint PtsPeInvalidHeader = 15;
+    public const uint PtsPeInvalidHeader = 35;
     public const uint PtsPeParseError = 35;
 
     // Import table (DLL)
