@@ -1,3 +1,4 @@
+using System.Reflection;
 using System.Reflection.Metadata;
 using System.Reflection.Metadata.Ecma335;
 using System.Reflection.PortableExecutable;
@@ -80,7 +81,7 @@ public static class ManagedDllAnalyzer
 
         // FileStream への書き込みは Stream の呼び出しとして記録され、名前だけでは区別できない。
         // そのため、書き込み用にファイルを開いているかどうかを調べる
-        if (OpensFileForWriting(pe, reader, apis))
+        if (OpensFileForWriting(pe, reader, apis, out var hasUnreadableMethod))
             apis.Add("System.IO.FileStream::Write");
 
         foreach (var rule in Rules)
@@ -92,6 +93,10 @@ public static class ManagedDllAnalyzer
         AnalyzeNativeImports(reader, location, findings);
         AnalyzeUserStrings(reader, location, findings);
         CollectVersions(reader, versions);
+
+        // 読めない命令があったことは、ほかの検出結果をすべて加えてから知らせる（呼び出し元が警告にする）
+        if (hasUnreadableMethod)
+            throw new BadImageFormatException();
 
         void AddApiFinding(FindingId id, Severity severity, uint points, string message, Regex pattern)
         {
@@ -107,8 +112,9 @@ public static class ManagedDllAnalyzer
     /// new FileStream(...) と File.Open(...) の直前に積まれる引数（FileMode と FileAccess）を読み、
     /// 書き込み用に開く箇所があるか調べる。引数が定数でなければ、書き込みの呼び出しがあるかどうかで判断する。
     /// </summary>
-    private static bool OpensFileForWriting(PEReader pe, MetadataReader reader, HashSet<string> apis)
+    private static bool OpensFileForWriting(PEReader pe, MetadataReader reader, HashSet<string> apis, out bool hasUnreadableMethod)
     {
+        hasUnreadableMethod = false;
         // 命令の 4 バイトの番号 → 引数の数と、最初の引数がパス（string）かどうか
         var targets = new Dictionary<int, (int Count, bool HasPath)>();
         foreach (var handle in reader.MemberReferences)
@@ -126,9 +132,22 @@ public static class ManagedDllAnalyzer
             || a.StartsWith("System.IO.Stream::BeginWrite", StringComparison.Ordinal));
         foreach (var handle in reader.MethodDefinitions)
         {
-            var address = reader.GetMethodDefinition(handle).RelativeVirtualAddress;
-            if (address == 0) continue;
-            var code = pe.GetMethodBody(address).GetILBytes();
+            var method = reader.GetMethodDefinition(handle);
+            // C++/CLI の DLL には、.NET の命令ではないメソッドも含まれる
+            if (method.RelativeVirtualAddress == 0
+                || (method.ImplAttributes & MethodImplAttributes.CodeTypeMask) != MethodImplAttributes.IL)
+                continue;
+
+            byte[]? code;
+            try
+            {
+                code = pe.GetMethodBody(method.RelativeVirtualAddress).GetILBytes();
+            }
+            catch (BadImageFormatException)
+            {
+                hasUnreadableMethod = true;
+                continue;
+            }
             for (var i = 0; code is not null && i + 5 <= code.Length; i++)
             {
                 // newobj（0x73）と call（0x28）
